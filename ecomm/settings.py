@@ -19,13 +19,11 @@ SECRET_KEY = os.environ.get('SECRET_KEY', "django-insecure-nn13667ymk"
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get(
-        'ALLOWED_HOSTS',
-        'system-dark-luxury.vercel.app https://localhost 127.0.0.1',
-    ).split()
-    if host.strip()
-]
+    'system-dark-luxury.vercel.app',
+    '.vercel.app',
+    'localhost',
+    '127.0.0.1',
+] + env_list('ALLOWED_HOSTS')
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
