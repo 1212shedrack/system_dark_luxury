@@ -101,6 +101,7 @@ def register(request):
         if form.is_valid():
             user = form.save(commit=False)
             user.role = 'customer'
+            user.email = user.email or None
             user.save()
             return redirect('login')
 

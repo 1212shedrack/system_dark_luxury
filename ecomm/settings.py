@@ -181,7 +181,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
 WHITENOISE_USE_FINDERS = True
 
-SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', '').strip()
+SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', 'aawefyzqlyzbztjynmic').strip()
 SUPABASE_S3_BUCKET_NAME = os.environ.get('SUPABASE_S3_BUCKET_NAME', 'media').strip()
 SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '134d0fe83b8478a6a7705e4c98c038c9').strip()
 SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', 'b951783d6c7c895bf587e952203debc224d89a9b930fa988dfbc520b9528d4c3').strip()

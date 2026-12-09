@@ -5,7 +5,7 @@ import dj_database_url
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from orders.models import Order, OrderItem
@@ -151,3 +151,56 @@ class AccountsPhase0Tests(TestCase):
     def test_vercel_host_allowed_in_settings(self):
         self.assertIn('.vercel.app', settings.ALLOWED_HOSTS)
         self.assertIn('https://*.vercel.app', settings.CSRF_TRUSTED_ORIGINS)
+
+    def test_register_csrf_on_vercel_preview_host_and_blank_email_stored_as_none(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        preview_host = 'system-dark-luxury-ofewkly8b-1212shedracks-projects.vercel.app'
+        preview_origin = f'https://{preview_host}'
+
+        get_resp = csrf_client.get(
+            reverse('register'),
+            HTTP_HOST=preview_host,
+            HTTP_X_FORWARDED_PROTO='https',
+            secure=True,
+        )
+        self.assertEqual(get_resp.status_code, 200)
+        csrf_token = get_resp.cookies['csrftoken'].value
+
+        post_resp = csrf_client.post(
+            reverse('register'),
+            {
+                'username': 'vercel_cust_1',
+                'email': '',
+                'password1': 'StrongPass123!',
+                'password2': 'StrongPass123!',
+                'csrfmiddlewaretoken': csrf_token,
+            },
+            HTTP_HOST=preview_host,
+            HTTP_ORIGIN=preview_origin,
+            HTTP_X_FORWARDED_PROTO='https',
+            secure=True,
+        )
+        self.assertRedirects(post_resp, reverse('login'), fetch_redirect_response=False)
+
+        user1 = User.objects.get(username='vercel_cust_1')
+        self.assertEqual(user1.role, 'customer')
+        self.assertIsNone(user1.email)
+
+        # Registering a second customer with a blank email must not collide on UNIQUE email.
+        post_resp_2 = csrf_client.post(
+            reverse('register'),
+            {
+                'username': 'vercel_cust_2',
+                'email': '',
+                'password1': 'StrongPass123!',
+                'password2': 'StrongPass123!',
+                'csrfmiddlewaretoken': csrf_token,
+            },
+            HTTP_HOST=preview_host,
+            HTTP_ORIGIN=preview_origin,
+            HTTP_X_FORWARDED_PROTO='https',
+            secure=True,
+        )
+        self.assertRedirects(post_resp_2, reverse('login'), fetch_redirect_response=False)
+        user2 = User.objects.get(username='vercel_cust_2')
+        self.assertIsNone(user2.email)
