@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let inTotal   = 0;
 
   rows.forEach(row => {
-    const qty = parseInt(row.dataset.qty || 0);
+    const qty = parseFloat(row.dataset.qty || 0);
     if (qty < 0) outTotal += Math.abs(qty);
     else         inTotal  += qty;
   });

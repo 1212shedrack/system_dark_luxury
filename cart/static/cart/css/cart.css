@@ -195,12 +195,15 @@ table.cart-table td {
   align-items: center;
   gap: .35rem;
   color: var(--muted);
+  background: transparent;
+  font-family: inherit;
   text-decoration: none;
   font-size: .82rem;
   letter-spacing: .04em;
   padding: .4rem .7rem;
   border-radius: 7px;
   border: 1px solid transparent;
+  cursor: pointer;
   transition: color var(--transition), border-color var(--transition), background var(--transition);
 }
 .remove-btn:hover {

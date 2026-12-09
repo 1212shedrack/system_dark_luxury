@@ -2,12 +2,26 @@ import csv
 from datetime import timedelta
 from django.shortcuts import render
 from django.http import HttpResponse
-from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum
 from django.utils import timezone
+from accounts.decorators import admin_required
+from accounts.models import ShopSettings
 from POS.models import Sale, SaleItem
 from orders.models import Order
 from products.models import Product
+
+ORDER_LINE_TOTAL = ExpressionWrapper(
+    F('order_items__price') * F('order_items__quantity'),
+    output_field=DecimalField(max_digits=14, decimal_places=2),
+)
+SALE_LINE_TOTAL = ExpressionWrapper(
+    F('unit_price') * F('quantity'),
+    output_field=DecimalField(max_digits=14, decimal_places=2),
+)
+STOCK_LINE_VALUE = ExpressionWrapper(
+    F('price') * F('quantity'),
+    output_field=DecimalField(max_digits=14, decimal_places=3),
+)
 
 
 def get_date_range(request):
@@ -45,7 +59,7 @@ def get_date_range(request):
     return date_from, date_to, period
 
 
-@login_required
+@admin_required
 def report_overview(request):
     date_from, date_to, period = get_date_range(request)
 
@@ -70,7 +84,7 @@ def report_overview(request):
     )
     completed_orders = orders.filter(status='completed')
     orders_revenue = completed_orders.aggregate(
-        t=Sum('order_items__price'))['t'] or 0
+        t=Sum(ORDER_LINE_TOTAL))['t'] or 0
     orders_count = orders.count()
     orders_completed = completed_orders.count()
     orders_cancelled = orders.filter(status='cancelled').count()
@@ -99,11 +113,11 @@ def report_overview(request):
         sale__status=Sale.STATUS_COMPLETED
     ).values('product__name').annotate(
         total_qty=Sum('quantity'),
-        total_revenue=Sum('unit_price'),
+        total_revenue=Sum(SALE_LINE_TOTAL),
     ).order_by('-total_qty')[:8]
 
     top_names = [p['product__name'] for p in top_products]
-    top_qtys = [p['total_qty'] for p in top_products]
+    top_qtys = [float(p['total_qty']) for p in top_products]
 
     # ── Daily revenue chart ────────────────────────────
     delta = (date_to - date_from).days + 1
@@ -124,7 +138,7 @@ def report_overview(request):
         o = Order.objects.filter(
             created_at__date=day,
             status='completed'
-        ).aggregate(t=Sum('order_items__price'))['t'] or 0
+        ).aggregate(t=Sum(ORDER_LINE_TOTAL))['t'] or 0
 
         chart_labels.append(day.strftime('%d %b'))
         chart_pos.append(float(p))
@@ -141,17 +155,18 @@ def report_overview(request):
 
     cat_labels = [c['product__category__name'] or 'Uncategorised'
                   for c in category_data]
-    cat_data = [c['total'] for c in category_data]
+    cat_data = [float(c['total']) for c in category_data]
 
     # ── Stock report
+    low_threshold = ShopSettings.get().low_stock_alert
     low_stock = Product.objects.filter(
-        is_active=True, quantity__gt=0, quantity__lte=5
+        is_active=True, quantity__gt=0, quantity__lte=low_threshold
     ).order_by('quantity')
     out_of_stock = Product.objects.filter(is_active=True, quantity=0)
     total_stock_value = Product.objects.filter(
         is_active=True
     ).aggregate(
-        val=Sum('price')
+        val=Sum(STOCK_LINE_VALUE)
     )['val'] or 0
 
     # ── Recent sales table
@@ -213,7 +228,7 @@ def report_overview(request):
         })
 
 
-@login_required
+@admin_required
 def export_csv(request):
     """Export filtered sales data as CSV."""
     date_from, date_to, period = get_date_range(request)

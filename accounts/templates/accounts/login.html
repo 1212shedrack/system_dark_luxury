@@ -422,18 +422,21 @@ function detectRole(val) {
 input.addEventListener('input', function () {
   const role = detectRole(this.value.trim());
 
-  badge.className = 'detected-role';
-  if (role) {
-    badge.classList.add('show', role);
-    badgeText.textContent = {
-      admin:    'Admin detected — sign in with email',
-      cashier:  'Cashier detected — sign in with staff number',
-      customer: 'Customer detected — sign in with username',
-    }[role];
-    icon.innerHTML = ICONS[role];
-  } else {
-    badgeText.textContent = '—';
-    icon.innerHTML = ICONS.default;
+  if (badge && badgeText) {
+    badge.className = 'detected-role';
+    if (role) {
+      badge.classList.add('show', role);
+      badgeText.textContent = {
+        admin:    'Admin detected — sign in with email',
+        cashier:  'Cashier detected — sign in with staff number',
+        customer: 'Customer detected — sign in with username',
+      }[role];
+    } else {
+      badgeText.textContent = '—';
+    }
+  }
+  if (icon) {
+    icon.innerHTML = role ? ICONS[role] : ICONS.default;
   }
 });
 

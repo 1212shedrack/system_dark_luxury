@@ -56,13 +56,16 @@
           <td class="price-cell">{{ item.price }}</td>
           <td class="total-cell">{{ item.total_price }}</td>
           <td>
-            <a class="remove-btn" href="{% url 'cart:cart_remove' item.product.id %}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
-                <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
-              </svg>
-              Remove
-            </a>
+            <form method="post" action="{% url 'cart:cart_remove' item.product.id %}" style="display:inline">
+              {% csrf_token %}
+              <button type="submit" class="remove-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
+                  <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+                </svg>
+                Remove
+              </button>
+            </form>
           </td>
         </tr>
         {% endfor %}
@@ -92,13 +95,16 @@
                    aria-label="Quantity for {{ item.product.name }}">
             <button class="btn-update" type="submit">Update</button>
           </form>
-          <a class="remove-btn" href="{% url 'cart:cart_remove' item.product.id %}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
-              <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
-            </svg>
-            Remove
-          </a>
+          <form method="post" action="{% url 'cart:cart_remove' item.product.id %}" style="display:inline">
+            {% csrf_token %}
+            <button type="submit" class="remove-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
+                <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+              </svg>
+              Remove
+            </button>
+          </form>
         </div>
       </div>
     </div>

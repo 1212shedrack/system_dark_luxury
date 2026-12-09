@@ -1,7 +1,9 @@
+from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from POS.models import Sale
 from orders.models import Order
+from products.models import Product
 from .models import StockMovement
 
 
@@ -64,26 +66,34 @@ def handle_order_stock(sender, instance, created, **kwargs):
                     created_by=instance.customer,
                 )
 
-    # Restore stock if order cancelled
+    # Restore stock only if the order previously deducted stock on confirmation
     if not created and instance.status == 'cancelled':
+        ref = f'ORD-{instance.id}'
+        was_deducted = StockMovement.objects.filter(
+            reference=ref,
+            movement_type='order',
+        ).exists()
         already_restored = StockMovement.objects.filter(
-            reference=f'ORD-{instance.id}',
-            movement_type='refund'
+            reference=ref,
+            movement_type='refund',
         ).exists()
 
-        if not already_restored:
-            for item in instance.order_items.all():
-                product = item.product
-                qty_before = product.quantity
-                product.quantity += item.quantity
-                product.save(update_fields=['quantity'])
+        if was_deducted and not already_restored:
+            with transaction.atomic():
+                for item in instance.order_items.select_related('product'):
+                    product = Product.objects.select_for_update().get(
+                        pk=item.product_id
+                    )
+                    qty_before = product.quantity
+                    product.quantity += item.quantity
+                    product.save(update_fields=['quantity'])
 
-                StockMovement.objects.create(
-                    product=product,
-                    movement_type='refund',
-                    quantity=+item.quantity,
-                    quantity_before=qty_before,
-                    quantity_after=product.quantity,
-                    reference=f'ORD-{instance.id}',
-                    created_by=instance.customer,
-                )
+                    StockMovement.objects.create(
+                        product=product,
+                        movement_type='refund',
+                        quantity=+item.quantity,
+                        quantity_before=qty_before,
+                        quantity_after=product.quantity,
+                        reference=ref,
+                        created_by=instance.customer,
+                    )

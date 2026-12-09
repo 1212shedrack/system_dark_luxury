@@ -1,5 +1,5 @@
 import json
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from datetime import datetime
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST, require_GET
@@ -50,7 +50,27 @@ def process_sale(request):
         data = json.loads(request.body)
         cart_items = data.get('items', [])
         payment_method = data.get('payment_method', Sale.PAYMENT_CASH)
-        amount_paid = Decimal(str(data.get('amount_paid', 0)))
+        valid_payment_methods = dict(Sale.PAYMENT_CHOICES)
+        if payment_method not in valid_payment_methods:
+            return JsonResponse(
+                {'success': False, 'error': 'Invalid payment method.'},
+                status=400,
+            )
+
+        try:
+            amount_paid = Decimal(str(data.get('amount_paid', 0)))
+        except (InvalidOperation, TypeError, ValueError):
+            return JsonResponse(
+                {'success': False, 'error': 'Invalid payment amount.'},
+                status=400,
+            )
+
+        if amount_paid < 0:
+            return JsonResponse(
+                {'success': False, 'error': 'Payment amount cannot be negative.'},
+                status=400,
+            )
+
         notes = data.get('notes', '')
 
         if not cart_items:
@@ -67,13 +87,26 @@ def process_sale(request):
 
             total = Decimal('0')
             for entry in cart_items:
-                product = get_object_or_404(
-                    Product, pk=entry['product_id'], is_active=True)
-                quantity = int(entry['quantity'])
+                try:
+                    product_id = entry['product_id']
+                    quantity = Decimal(str(entry['quantity']))
+                except (KeyError, InvalidOperation, TypeError, ValueError):
+                    raise ValueError("Invalid item payload.")
+
+                try:
+                    product = Product.objects.select_for_update().get(
+                        pk=product_id, is_active=True
+                    )
+                except Product.DoesNotExist:
+                    raise ValueError("Product not found or inactive.")
 
                 if quantity <= 0:
                     raise ValueError(
                         f"Invalid quantity for {product.name}.")
+                if not product.allow_decimal and quantity != quantity.to_integral_value():
+                    raise ValueError(
+                        f"Fractional quantity is not allowed for '{product.name}'."
+                    )
                 if product.quantity < quantity:
                     raise ValueError(
                         f"Not enough stock for '{product.name}'. "
@@ -103,8 +136,13 @@ def process_sale(request):
                     created_by=request.user,
                 )
 
+            if amount_paid < total:
+                raise ValueError(
+                    f"Insufficient amount paid. Total is {total}."
+                )
+
             sale.total_amount = total
-            sale.change_due = max(Decimal('0'), amount_paid - total)
+            sale.change_due = amount_paid - total
             sale.save(update_fields=['total_amount', 'change_due'])
 
         return JsonResponse({
@@ -115,7 +153,7 @@ def process_sale(request):
             'change':      str(sale.change_due),
         })
 
-    except ValueError as e:
+    except (ValueError, json.JSONDecodeError) as e:
         return JsonResponse(
             {'success': False, 'error': str(e)}, status=400)
     except Exception:
@@ -222,11 +260,12 @@ def product_search(request):
     )[:10]
 
     return JsonResponse({'results': [{
-        'id':       p.id,
-        'name':     p.name,
-        'price':    str(p.price),
-        'quantity': p.quantity,
-        'image':    p.image.url if p.image else '',
+        'id':            p.id,
+        'name':          p.name,
+        'price':         str(p.price),
+        'quantity':      float(p.quantity),
+        'allow_decimal': p.allow_decimal,
+        'image':         p.image.url if p.image else '',
     } for p in products]})
 
 
@@ -239,9 +278,10 @@ def product_search(request):
 def product_detail(request, pk):
     product = get_object_or_404(Product, pk=pk, is_active=True)
     return JsonResponse({
-        'id':       product.id,
-        'name':     product.name,
-        'price':    str(product.price),
-        'quantity': product.quantity,
-        'image':    product.image.url if product.image else '',
+        'id':            product.id,
+        'name':          product.name,
+        'price':         str(product.price),
+        'quantity':      float(product.quantity),
+        'allow_decimal': product.allow_decimal,
+        'image':         product.image.url if product.image else '',
     })

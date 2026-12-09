@@ -21,8 +21,9 @@ class Order(models.Model):
                                    related_name='orders_created')
     status = models.CharField(max_length=20,
                               choices=STATUS_CHOICES,
-                              default='pending')
-    created_at = models.DateTimeField(auto_now_add=True)
+                              default='pending',
+                              db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     note = models.TextField(blank=True)
 
     def get_total_price(self):
@@ -36,8 +37,8 @@ class OrderItem(models.Model):
     order = models.ForeignKey(Order,
                               on_delete=models.CASCADE,
                               related_name='order_items')
-    product = models.ForeignKey('products.Product', on_delete=models.CASCADE)
-    quantity = models.PositiveIntegerField()
+    product = models.ForeignKey('products.Product', on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
     price = models.DecimalField(max_digits=10, decimal_places=2)
 
     def total_price(self):

@@ -18,16 +18,16 @@ class StockMovement(models.Model):
                                 related_name='movements')
     movement_type = models.CharField(max_length=20, choices=MOVEMENT_TYPES)
     # negative = stock out, positive = stock in
-    quantity = models.IntegerField()
-    quantity_before = models.IntegerField()
-    quantity_after = models.IntegerField()
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    quantity_before = models.DecimalField(max_digits=10, decimal_places=3)
+    quantity_after = models.DecimalField(max_digits=10, decimal_places=3)
     # sale number or order id
     reference = models.CharField(max_length=50, blank=True)
     note = models.TextField(blank=True)
     created_by = models.ForeignKey(User,
                                    on_delete=models.SET_NULL,
                                    null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ['-created_at']

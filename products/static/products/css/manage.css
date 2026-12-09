@@ -217,19 +217,24 @@ td a[href*="edit"]:hover {
   background: #1a1500;
 }
 
-td a[href*="delete"] {
+td a[href*="delete"],
+.btn-delete-link {
   display: inline-flex;
   align-items: center;
   gap: .35rem;
   color: var(--muted);
+  background: transparent;
+  font-family: inherit;
   text-decoration: none;
   font-size: .8rem;
   padding: .35rem .75rem;
   border: 1px solid transparent;
   border-radius: 7px;
+  cursor: pointer;
   transition: color var(--transition), border-color var(--transition), background var(--transition);
 }
-td a[href*="delete"]:hover {
+td a[href*="delete"]:hover,
+.btn-delete-link:hover {
   color: #e07070;
   border-color: #7a202033;
   background: #1a0a0a;

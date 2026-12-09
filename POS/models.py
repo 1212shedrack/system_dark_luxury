@@ -38,7 +38,7 @@ class Sale(models.Model):
     change_due = models.DecimalField(max_digits=12,
                                      decimal_places=2, default=0)
     notes = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ['-created_at']
@@ -52,10 +52,21 @@ class Sale(models.Model):
         super().save(*args, **kwargs)
 
     def _generate_sale_number(self):
-        today = timezone.now().strftime('%Y%m%d')
-        count = Sale.objects.filter(created_at__date=timezone.now()
-                                    .date()).count() + 1
-        return f"POS-{today}-{count:04d}"
+        prefix = f"POS-{timezone.now().strftime('%Y%m%d')}-"
+        last_sale = (
+            Sale.objects.filter(sale_number__startswith=prefix)
+            .order_by('-sale_number')
+            .values_list('sale_number', flat=True)
+            .first()
+        )
+        if last_sale:
+            try:
+                next_num = int(last_sale.rsplit('-', 1)[-1]) + 1
+            except ValueError:
+                next_num = 1
+        else:
+            next_num = 1
+        return f"{prefix}{next_num:04d}"
 
     @property
     def item_count(self):
@@ -66,7 +77,7 @@ class SaleItem(models.Model):
     sale = models.ForeignKey(Sale, on_delete=models.CASCADE,
                              related_name='items')
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
-    quantity = models.PositiveIntegerField()
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
 
     class Meta:

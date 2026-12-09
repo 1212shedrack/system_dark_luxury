@@ -25,7 +25,7 @@ const CAT_COLORS    = [
   '#6ecfb2', '#e07070', '#f0a070',
 ];
 
-const ORDER_STATUS_DATA   = [ORD_PENDING, 0, 0, ORD_COMPLETED, ORD_CANCELLED, ORD_CONFIRMED, ORD_PROCESSING];
+const ORDER_STATUS_DATA   = [ORD_PENDING, ORD_CONFIRMED, ORD_PROCESSING, ORD_COMPLETED, ORD_CANCELLED];
 const ORDER_STATUS_LABELS = ['Pending', 'Confirmed', 'Processing', 'Completed', 'Cancelled'];
 const ORDER_STATUS_COLORS = ['#c4a45d', '#7ab3e0', '#c990e0', '#6ecfb2', '#e07070'];
 

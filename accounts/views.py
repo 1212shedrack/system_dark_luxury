@@ -1,4 +1,7 @@
+import logging
+import smtplib
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib.auth import login, logout, get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.tokens import default_token_generator
@@ -7,10 +10,12 @@ from django.utils.encoding import force_bytes, force_str
 from django.core.mail import send_mail
 from django.conf import settings
 # from inventory import models
+from .decorators import admin_required, cashier_or_admin_required
 from .form import CustomerRegisterForm
 from .backends import EmailBackend, StaffNumberBackend, UsernameBackend
+from .models import ShopSettings
 from django.utils import timezone
-from django.db.models import Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum
 from POS.models import Sale, SaleItem
 from orders.models import Order
 from products.models import Product
@@ -19,6 +24,11 @@ from django.core.paginator import Paginator
 
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
+ORDER_LINE_TOTAL = ExpressionWrapper(
+    F('order_items__price') * F('order_items__quantity'),
+    output_field=DecimalField(max_digits=14, decimal_places=2),
+)
 
 
 # SMART SINGLE LOGIN
@@ -108,31 +118,42 @@ def forgot_password(request):
 
         # Find user by email (admin) or username (customer)
         user = None
-        try:
-            if '@' in identifier:
-                user = User.objects.get(email=identifier)
-            else:
-                user = User.objects.get(username=identifier)
-        except User.DoesNotExist:
-            error = 'No account found with those details.'
+        if not identifier:
+            error = 'Please enter your email or username.'
+        else:
+            try:
+                if '@' in identifier:
+                    user = User.objects.get(email=identifier)
+                else:
+                    user = User.objects.get(username=identifier)
+            except User.DoesNotExist:
+                error = 'No account found with those details.'
 
         if user and user.email:
             token = default_token_generator.make_token(user)
             uid = urlsafe_base64_encode(force_bytes(user.pk))
-            reset_url = request.build_absolute_uri(
-                f'/accounts/reset-password/{uid}/{token}/'
+            reset_path = reverse(
+                'reset_password',
+                kwargs={'uidb64': uid, 'token': token},
             )
-            send_mail(
-                subject='Password Reset — ShopOS',
-                message=f"Click the link to reset your password:\n\n"
-                        f"{reset_url}\n\n"
-                        f"{reset_url}\n\n"
-                        f"This link expires in 24 hours.",
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
-                fail_silently=False,
-            )
-            message = 'Password reset link sent to your email.'
+            reset_url = request.build_absolute_uri(reset_path)
+            try:
+                send_mail(
+                    subject='Password Reset — ShopOS',
+                    message=f"Click the link to reset your password:\n\n"
+                            f"{reset_url}\n\n"
+                            f"This link expires in 24 hours.",
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+                message = 'Password reset link sent to your email.'
+            except (OSError, smtplib.SMTPException):
+                logger.exception('Failed to send password reset email.')
+                error = (
+                    'Unable to send password reset email right now. '
+                    'Please try again later or contact your administrator.'
+                )
         elif user and not user.email:
             error = 'No email address linked to this account.'
             error += ' Contact your administrator.'
@@ -181,7 +202,7 @@ def reset_password(request, uidb64, token):
 
 # DASHBOARDS
 
-@login_required
+@admin_required
 def admin_dashboard(request):
     from datetime import timedelta
     today = timezone.now().date()
@@ -201,7 +222,7 @@ def admin_dashboard(request):
     today_orders_rev = Order.objects.filter(
         created_at__date=today,
         status='completed'
-    ).aggregate(t=Sum('order_items__price'))['t'] or 0
+    ).aggregate(t=Sum(ORDER_LINE_TOTAL))['t'] or 0
 
     # Today total revenue
     today_total_revenue = float(today_pos_revenue) + float(today_orders_rev)
@@ -215,7 +236,7 @@ def admin_dashboard(request):
     week_orders_rev = Order.objects.filter(
         created_at__date__gte=week_start,
         status='completed'
-    ).aggregate(t=Sum('order_items__price'))['t'] or 0
+    ).aggregate(t=Sum(ORDER_LINE_TOTAL))['t'] or 0
 
     week_total_revenue = float(week_pos_rev) + float(week_orders_rev)
 
@@ -238,8 +259,9 @@ def admin_dashboard(request):
     processing_orders = Order.objects.filter(status='processing').count()
 
     # Products
+    low_threshold = ShopSettings.get().low_stock_alert
     low_stock = Product.objects.filter(
-        is_active=True, quantity__gt=0, quantity__lte=5
+        is_active=True, quantity__gt=0, quantity__lte=low_threshold
     ).order_by('quantity')[:5]
     out_of_stock = Product.objects.filter(is_active=True, quantity=0).count()
     total_products = Product.objects.filter(is_active=True).count()
@@ -268,7 +290,7 @@ def admin_dashboard(request):
         ord_rev = Order.objects.filter(
             created_at__date=day,
             status='completed'
-        ).aggregate(t=Sum('order_items__price'))['t'] or 0
+        ).aggregate(t=Sum(ORDER_LINE_TOTAL))['t'] or 0
 
         chart_labels.append(day.strftime('%d %b'))
         chart_pos.append(float(pos_rev))
@@ -282,7 +304,7 @@ def admin_dashboard(request):
     ).order_by('-total_qty')[:5]
 
     top_names = [p['product__name'] for p in top_products]
-    top_qtys = [p['total_qty'] for p in top_products]
+    top_qtys = [float(p['total_qty']) for p in top_products]
 
     # Today payment methods pie
     today_pay_data = [
@@ -357,7 +379,7 @@ def admin_dashboard(request):
     })
 
 
-@login_required
+@cashier_or_admin_required
 def cashier_dashboard(request):
     from datetime import timedelta
 
@@ -636,7 +658,7 @@ def customer_detail(request, pk):
     total_spent = orders.filter(
         status='completed'
     ).aggregate(
-        t=Sum('order_items__price')
+        t=Sum(ORDER_LINE_TOTAL)
     )['t'] or 0
 
     return render(request, 'accounts/customer_detail.html', {
@@ -684,18 +706,14 @@ def shop_settings_view(request):
 
         # Handle logo upload
         if 'logo' in request.FILES:
-            # Delete old logo file
+            # Delete old logo file using storage backend (works locally and on Supabase Storage)
             if shop.logo:
-                import os
-                if os.path.isfile(shop.logo.path):
-                    os.remove(shop.logo.path)
+                shop.logo.delete(save=False)
             shop.logo = request.FILES['logo']
 
         # Handle logo removal
         if request.POST.get('remove_logo') == '1' and shop.logo:
-            import os
-            if os.path.isfile(shop.logo.path):
-                os.remove(shop.logo.path)
+            shop.logo.delete(save=False)
             shop.logo = None
 
         shop.save()

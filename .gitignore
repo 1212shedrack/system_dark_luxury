@@ -1,6 +1,13 @@
 *.pyc
 __pycache__/
 .env
+.env.local
+.env.*.local
 venv/
 .venv/
 staticfiles/
+.vercel/
+*.sqlite3.backup
+db.sqlite3.backup
+sqlite_export.json
+node_modules

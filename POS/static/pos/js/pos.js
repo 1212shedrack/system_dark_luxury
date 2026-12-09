@@ -75,16 +75,18 @@ function renderCart() {
   itemsEl.innerHTML = items.map(([id, item]) => {
     totalQty += item.qty;
     totalAmt += item.price * item.qty;
+    const safeName = escapeHtml(item.name);
+    const safeId = Number(id);
     return `
       <div class="cart-item">
-        <span class="ci-name" title="${item.name}">${item.name}</span>
+        <span class="ci-name" title="${safeName}">${safeName}</span>
         <div class="ci-qty">
-          <button class="ci-qty-btn" onclick="updateQty(${id}, -1)">−</button>
-          <span class="ci-qty-num">${item.qty}</span>
-          <button class="ci-qty-btn" onclick="updateQty(${id}, 1)">+</button>
+          <button class="ci-qty-btn" onclick="updateQty(${safeId}, -1)">−</button>
+          <span class="ci-qty-num">${Number(item.qty)}</span>
+          <button class="ci-qty-btn" onclick="updateQty(${safeId}, 1)">+</button>
         </div>
         <span class="ci-subtotal">${fmt(item.price * item.qty)}</span>
-        <button class="ci-remove" onclick="removeItem(${id})" title="Remove">
+        <button class="ci-remove" onclick="removeItem(${safeId})" title="Remove">
           <i class="fa fa-xmark"></i>
         </button>
       </div>`;
@@ -211,18 +213,42 @@ async function doSearch(q) {
 
 function renderSearchResults(results) {
   const box = document.getElementById('search-results');
+  box.innerHTML = '';
   if (!results.length) {
-    box.innerHTML = '<div class="search-result-item"><span class="sr-name" style="color:#555">No results</span></div>';
+    const emptyItem = document.createElement('div');
+    emptyItem.className = 'search-result-item';
+    const emptyName = document.createElement('span');
+    emptyName.className = 'sr-name';
+    emptyName.style.color = '#555';
+    emptyName.textContent = 'No results';
+    emptyItem.appendChild(emptyName);
+    box.appendChild(emptyItem);
   } else {
-    box.innerHTML = results.map(p => `
-      <div class="search-result-item"
-           onclick="addToCart(${p.id}, '${p.name.replace(/'/g,"\\'")}',
-           ${p.price}, ${p.quantity}); closeSearch()">
-        <span class="sr-name">${p.name}</span>
-        <span class="sr-price">${fmt(p.price)}</span>
-        <span class="sr-qty">${p.quantity} left</span>
-      </div>
-    `).join('');
+    results.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'search-result-item';
+      item.addEventListener('click', () => {
+        addToCart(p.id, p.name, p.price, p.quantity);
+        closeSearch();
+      });
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'sr-name';
+      nameEl.textContent = p.name;
+
+      const priceEl = document.createElement('span');
+      priceEl.className = 'sr-price';
+      priceEl.textContent = fmt(p.price);
+
+      const qtyEl = document.createElement('span');
+      qtyEl.className = 'sr-qty';
+      qtyEl.textContent = `${p.quantity} left`;
+
+      item.appendChild(nameEl);
+      item.appendChild(priceEl);
+      item.appendChild(qtyEl);
+      box.appendChild(item);
+    });
   }
   box.classList.add('open');
 }
@@ -233,6 +259,15 @@ function closeSearch() {
 }
 
 /* ─── Helpers ─────────────────────────────── */
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function fmt(n) {
   return 'TZS ' + Math.round(n).toLocaleString('en-TZ');
 }

@@ -1,5 +1,6 @@
 # cart/models.py  — keep only these two
 
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
 
@@ -23,7 +24,8 @@ class CartItem(models.Model):
                              on_delete=models.CASCADE,
                              related_name='items')
     product = models.ForeignKey('products.Product', on_delete=models.CASCADE)
-    quantity = models.PositiveIntegerField(default=1)
+    quantity = models.DecimalField(max_digits=10, decimal_places=3,
+                                   default=Decimal('1.000'))
 
     def total_price(self):
         return self.product.price * self.quantity
