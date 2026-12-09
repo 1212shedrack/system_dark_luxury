@@ -25,13 +25,9 @@ ALLOWED_HOSTS = [
     '127.0.0.1',
 ] + env_list('ALLOWED_HOSTS')
 CSRF_TRUSTED_ORIGINS = [
-    origin.strip()
-    for origin in os.environ.get(
-        'CSRF_TRUSTED_ORIGINS',
-        'system-dark-luxury.vercel.app https://*.vercel.app',
-    ).split()
-    if origin.strip()
-]
+    'https://system-dark-luxury.vercel.app',
+    'https://*.vercel.app',
+] + env_list('CSRF_TRUSTED_ORIGINS')
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
