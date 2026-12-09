@@ -147,3 +147,7 @@ class AccountsPhase0Tests(TestCase):
     def test_wsgi_exposes_vercel_app_callable(self):
         from ecomm.wsgi import app, application
         self.assertIs(app, application)
+
+    def test_vercel_host_allowed_in_settings(self):
+        self.assertIn('.vercel.app', settings.ALLOWED_HOSTS)
+        self.assertIn('https://*.vercel.app', settings.CSRF_TRUSTED_ORIGINS)

@@ -18,16 +18,38 @@ SECRET_KEY = os.environ.get('SECRET_KEY', "django-insecure-nn13667ymk"
 "##w%ivhru9$w1^33")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
-ALLOWED_HOSTS = [
+def env_list(name):
+    return [
+        item.strip()
+        for item in os.environ.get(name, '').replace(',', ' ').split()
+        if item.strip()
+    ]
+
+
+ALLOWED_HOSTS = list(dict.fromkeys([
     'system-dark-luxury.vercel.app',
     '.vercel.app',
+    'system-dark-luxury.onrender.com',
     'localhost',
     '127.0.0.1',
-] + env_list('ALLOWED_HOSTS')
-CSRF_TRUSTED_ORIGINS = [
+    *env_list('ALLOWED_HOSTS'),
+    *[
+        os.environ.get(var, '').strip()
+        for var in ('VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL')
+        if os.environ.get(var, '').strip()
+    ],
+]))
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([
     'https://system-dark-luxury.vercel.app',
     'https://*.vercel.app',
-] + env_list('CSRF_TRUSTED_ORIGINS')
+    'https://system-dark-luxury.onrender.com',
+    *env_list('CSRF_TRUSTED_ORIGINS'),
+    *[
+        f"https://{os.environ.get(var, '').strip()}"
+        for var in ('VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL')
+        if os.environ.get(var, '').strip()
+    ],
+]))
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -146,6 +168,7 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
+WHITENOISE_USE_FINDERS = True
 
 SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', '').strip()
 SUPABASE_S3_BUCKET_NAME = os.environ.get('SUPABASE_S3_BUCKET_NAME', 'media').strip()
