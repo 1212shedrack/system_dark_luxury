@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 import dj_database_url
 from dotenv import load_dotenv
 
@@ -105,16 +106,26 @@ WSGI_APPLICATION = "ecomm.wsgi.application"
 # Online production (e.g. Render) sets DATABASE_URL to connect to Supabase PostgreSQL.
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 if DATABASE_URL:
+    parsed_db = urlparse(DATABASE_URL)
+    db_query = dict(parse_qsl(parsed_db.query, keep_blank_values=True))
+    is_pgbouncer_param = 'pgbouncer' in db_query
+    db_query.pop('pgbouncer', None)
+    clean_db_url = urlunparse(parsed_db._replace(query=urlencode(db_query)))
+
     DATABASES = {
         "default": dj_database_url.parse(
-            DATABASE_URL,
+            clean_db_url,
             conn_max_age=int(os.environ.get('DB_CONN_MAX_AGE', '60')),
             conn_health_checks=True,
             ssl_require=True,
         )
     }
     # Required when connecting through Supavisor Transaction Pooler (port 6543)
-    if os.environ.get('DB_TRANSACTION_POOLER', 'False') == 'True':
+    if (
+        os.environ.get('DB_TRANSACTION_POOLER', 'False') == 'True'
+        or is_pgbouncer_param
+        or parsed_db.port == 6543
+    ):
         DATABASES['default']['CONN_MAX_AGE'] = 0
         DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 else:
