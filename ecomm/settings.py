@@ -236,6 +236,7 @@ if USE_PRODUCTION_STORAGE:
         'bucket_name': SUPABASE_S3_BUCKET_NAME,
         'region_name': SUPABASE_S3_REGION_NAME,
         'endpoint_url': SUPABASE_S3_ENDPOINT_URL,
+        'addressing_style': 'path',
         'file_overwrite': False,
         'querystring_auth': False,
     }
