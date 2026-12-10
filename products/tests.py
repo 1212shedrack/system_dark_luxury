@@ -1,13 +1,20 @@
 from decimal import Decimal
+from io import BytesIO
 from unittest.mock import MagicMock, patch
+from PIL import Image
 from django.contrib.auth import get_user_model
-from django.contrib.staticfiles import finders
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
 from POS.models import Sale, SaleItem
 from .models import Category, Product
-from .signals import delete_image_on_product_delete, delete_old_image_on_product_update
+from .forms import ProductForm
+from .signals import (
+    delete_image_on_product_delete,
+    delete_old_image_on_product_update,
+    delete_replaced_image_after_save,
+)
 
 User = get_user_model()
 
@@ -42,8 +49,98 @@ class ProductsPhase0Tests(TestCase):
             is_active=True,
         )
 
-    def test_default_product_image_static_asset_exists(self):
-        self.assertIsNotNone(finders.find('products/img/default.jpg'))
+    def test_product_without_image_remains_blank(self):
+        self.assertFalse(self.product.image)
+
+    def test_product_form_rejects_invalid_image_type(self):
+        invalid_image = SimpleUploadedFile(
+            'product.txt',
+            b'not an image',
+            content_type='text/plain',
+        )
+        form = ProductForm({
+            'name': 'Invalid Image Product',
+            'category': 'Accessories',
+            'quantity': '1',
+            'price': '100',
+            'description': '',
+        }, files={'image': invalid_image})
+        self.assertFalse(form.is_valid())
+        self.assertIn('image', form.errors)
+
+    def test_product_form_accepts_valid_image_and_no_image(self):
+        png_buffer = BytesIO()
+        Image.new('RGB', (1, 1), (255, 255, 255)).save(
+            png_buffer,
+            format='PNG',
+        )
+        image = SimpleUploadedFile(
+            'product.png',
+            png_buffer.getvalue(),
+            content_type='image/png',
+        )
+        form = ProductForm({
+            'name': 'Valid Image Product',
+            'category': 'Accessories',
+            'quantity': '1',
+            'price': '100',
+            'description': '',
+        }, files={'image': image})
+        self.assertTrue(form.is_valid(), form.errors)
+
+        no_image_form = ProductForm({
+            'name': 'No Image Product',
+            'category': 'Accessories',
+            'quantity': '1',
+            'price': '100',
+            'description': '',
+        })
+        self.assertTrue(no_image_form.is_valid(), no_image_form.errors)
+
+    def test_create_product_without_image_and_update_without_replacement(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse('add_product'), {
+            'name': 'Blank Image Product',
+            'category': 'Accessories',
+            'quantity': '2',
+            'price': '500',
+            'description': '',
+        })
+        self.assertRedirects(response, reverse('product_list'))
+        created = Product.objects.get(name='Blank Image Product')
+        self.assertFalse(created.image)
+
+        self.product.image = 'products/existing.png'
+        self.product.save(update_fields=['image'])
+        response = self.client.post(
+            reverse('update_product', args=[self.product.pk]),
+            {
+                'name': self.product.name,
+                'category': 'Accessories',
+                'quantity': '5',
+                'price': '15000',
+                'description': '',
+            },
+        )
+        self.assertRedirects(response, reverse('manage_products'))
+        self.product.refresh_from_db()
+        self.assertEqual(str(self.product.image), 'products/existing.png')
+
+    @patch('products.views.ProductForm.save', side_effect=OSError('storage unavailable'))
+    def test_storage_save_error_is_displayed_instead_of_silent_failure(self, mock_save):
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse('add_product'), {
+            'name': 'Storage Error Product',
+            'category': 'Accessories',
+            'quantity': '1',
+            'price': '500',
+            'description': '',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            'The image could not be uploaded.',
+        )
 
     def test_anonymous_cannot_access_product_crud(self):
         for url in [
@@ -114,6 +211,8 @@ class ProductsPhase0Tests(TestCase):
             price=self.product.price,
             image='products/new_watch.png',
         )
-        with patch('django.db.models.fields.files.ImageFieldFile.delete') as mock_delete:
-            delete_old_image_on_product_update(Product, updated)
+        delete_old_image_on_product_update(Product, updated)
+        old_image = updated._old_product_image
+        with patch.object(old_image, 'delete') as mock_delete:
+            delete_replaced_image_after_save(Product, updated)
             mock_delete.assert_called_once_with(save=False)

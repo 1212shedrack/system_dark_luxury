@@ -133,6 +133,19 @@ table.cart-table td {
   display: block;
 }
 
+.no-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #141414;
+  color: var(--muted);
+  font-size: .62rem;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
 .product-name {
   font-weight: 500;
   color: var(--text);

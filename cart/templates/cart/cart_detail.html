@@ -41,7 +41,7 @@
             {% if item.product.image %}
               <img class="product-img" src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
             {% else %}
-              <img class="product-img" src="{% static 'products/img/default.jpg' %}" alt="No Image">
+              <div class="product-img no-image-placeholder" role="img" aria-label="No image available">No image</div>
             {% endif %}
           </td>
           <td><span class="product-name">{{ item.product.name }}</span></td>
@@ -80,7 +80,7 @@
       {% if item.product.image %}
         <img class="card-img" src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
       {% else %}
-        <img class="card-img" src="{% static 'products/img/default.jpg' %}" alt="No Image">
+        <div class="card-img no-image-placeholder" role="img" aria-label="No image available">No image</div>
       {% endif %}
       <div class="card-body">
         <div class="card-name">{{ item.product.name }}</div>

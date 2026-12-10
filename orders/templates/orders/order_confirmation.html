@@ -117,7 +117,7 @@
       {% if item.product.image %}
         <img class="item-img" src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
       {% else %}
-        <img class="item-img" src="{% static 'products/img/default.jpg' %}" alt="No Image">
+        <span class="item-img" style="display:flex;align-items:center;justify-content:center;background:#141414;color:#7a7068;font-size:.6rem;text-align:center;" role="img" aria-label="No image available">No image</span>
       {% endif %}
       <div>
         <div class="item-name">{{ item.product.name }}</div>

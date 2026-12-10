@@ -44,7 +44,7 @@
             {% if product.image %}
     <img src="{{ product.image.url }}" alt="{{ product.name }}">
 {% else %}
-    <img src="{% static 'products/img/default.jpg' %}" alt="No Image">
+                <div class="no-image-placeholder" role="img" aria-label="No image available">No image</div>
 {% endif %}
             <h3>{{ product.name }}</h3>
             <p>{{ product.price }} TZS</p>

@@ -113,7 +113,7 @@
             {% if item.product.image %}
               <img class="preview-img" src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
             {% else %}
-              <img class="preview-img" src="{% static 'products/img/default.jpg' %}" alt="No Image">
+              <span class="preview-img" style="display:flex;align-items:center;justify-content:center;background:#141414;color:#7a7068;font-size:.55rem;text-align:center;" role="img" aria-label="No image available">No image</span>
             {% endif %}
           {% endfor %}
           {% if order.order_items.count > 4 %}
