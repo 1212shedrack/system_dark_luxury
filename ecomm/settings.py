@@ -198,11 +198,11 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
 WHITENOISE_USE_FINDERS = True
 
-SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', '').strip()
+SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', 'aawefyzqlyzbztjynmic').strip()
 SUPABASE_S3_BUCKET_NAME = os.environ.get('SUPABASE_S3_BUCKET_NAME', 'media').strip()
-SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '').strip()
-SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', '').strip()
-SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', '').strip()
+SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '6f50b9565f8b14b007ad389e3473c6f5').strip()
+SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', 'e29de689fcccd6e892adf35f2f936f23afeb412ea4172ee2d8673fb70b7a096c').strip()
+SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', 'https://aawefyzqlyzbztjynmic.supabase.co/storage/v1/s3').strip()
 if SUPABASE_PROJECT_REF and not SUPABASE_S3_ENDPOINT_URL:
     SUPABASE_S3_ENDPOINT_URL = (
         f"https://{SUPABASE_PROJECT_REF}.storage.supabase.co/storage/v1/s3"
