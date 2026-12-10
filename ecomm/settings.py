@@ -21,9 +21,7 @@ if DJANGO_ENV not in ('', 'development', 'production'):
 AUTH_USER_MODEL = 'accounts.User'
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY', "django-insecure-nn13667ymk"
-"!hifpl6@1-v4at5vg9wh$wqp"
-"##w%ivhru9$w1^33")
+SECRET_KEY = os.environ.get('SECRET_KEY', "a63baea47b9fea3d27d2189b913e54a" "2b84b4d30727aefdbfa98c236d1e410cf")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 def env_list(name):
