@@ -24,6 +24,21 @@ body {
   font-weight: 300;
   min-height: 100vh;
   display: flex;
+  width: 100%;
+  max-width: 100%;
+}
+
+html {
+  width: 100%;
+  max-width: 100%;
+}
+
+img, canvas, svg, video {
+  max-width: 100%;
+}
+
+canvas {
+  width: 100% !important;
 }
 
 /* ══════════════════════════
@@ -121,6 +136,8 @@ body {
 .main {
   margin-left: var(--sidebar-w);
   flex: 1;
+  min-width: 0;
+  width: calc(100% - var(--sidebar-w));
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -210,6 +227,8 @@ body {
 .content {
   padding: 2rem 1.8rem;
   flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 
 /* page heading used inside blocks */
@@ -299,6 +318,9 @@ body {
    RESPONSIVE
 ══════════════════════════ */
 @media (max-width: 768px) {
+  body {
+    display: block;
+  }
   .sidebar {
     transform: translateX(-100%);
   }
@@ -307,12 +329,14 @@ body {
   }
   .main {
     margin-left: 0;
+    width: 100%;
   }
   .menu-btn {
     display: flex;
   }
   .content {
     padding: 1.2rem 1rem;
+    padding-bottom: calc(1.2rem + 78px + env(safe-area-inset-bottom, 0px));
   }
 }
 

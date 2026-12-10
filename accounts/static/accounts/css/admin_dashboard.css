@@ -283,6 +283,16 @@
   transition: background .1s;
 }
 
+.dash-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dash-table {
+  min-width: 420px;
+}
+
 .mono       { font-family: 'DM Mono', monospace; font-size: 11px; color: #555; }
 .amount     { font-weight: 500; color: #f0ece0; }
 .text-muted { color: #555; }
@@ -324,9 +334,13 @@
 }
 
 @media (max-width: 768px) {
+  .dash-wrap { width: 100%; min-width: 0; }
   .two-col    { grid-template-columns: 1fr; }
   .three-col  { grid-template-columns: 1fr; }
   .chart-wrap { height: 220px; }
+  .section-card { min-width: 0; }
+  .chart-wrap,
+  .chart-wrap-sm { max-width: 100%; }
 }
 
 @media (max-width: 640px) {
@@ -346,4 +360,9 @@
 @media (max-width: 400px) {
   .stat-grid { grid-template-columns: 1fr 1fr; }
   .two-col   { gap: .75rem; }
+  .dash-wrap { padding: .85rem; }
+  .stat-card { min-width: 0; gap: 8px; }
+  .stat-val { font-size: 14px; overflow-wrap: anywhere; }
+  .chart-wrap { height: 180px; padding: 10px; }
+  .chart-wrap-sm { height: 150px; padding: 10px; }
 }

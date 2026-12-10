@@ -364,6 +364,7 @@ table.cart-table td {
   .cart-cards { display: block; }
   .cart-footer { margin-top: 1.5rem; justify-content: stretch; }
   .cart-summary { width: 100%; min-width: unset; }
+  .toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); right: 1rem; left: 1rem; text-align: center; }
 
     #btn-place-order {
     width: 60%;

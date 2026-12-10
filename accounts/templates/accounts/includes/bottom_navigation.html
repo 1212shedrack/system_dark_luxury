@@ -1,0 +1,78 @@
+{% load static %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="{% static 'accounts/css/bottom_navigation.css' %}">
+
+{% if request.user.is_authenticated %}
+  {% with current_view=request.resolver_match.view_name %}
+  <nav class="quick-bottom-nav" aria-label="Quick navigation">
+    <div class="quick-nav-inner">
+      {% if request.user.is_superuser or request.user.role == 'admin' %}
+        <a href="{% url 'admin_dashboard' %}"
+           class="quick-nav-item {% if current_view == 'admin_dashboard' %}active{% endif %}">
+          <i class="fa-solid fa-house"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="{% url 'manage_products' %}"
+           class="quick-nav-item {% if current_view == 'manage_products' or current_view == 'add_product' or current_view == 'update_product' %}active{% endif %}">
+          <i class="fa-solid fa-box"></i>
+          <span>Products</span>
+        </a>
+        <a href="{% url 'pos:history' %}"
+           class="quick-nav-item {% if current_view == 'POS:history' or current_view == 'pos:history' %}active{% endif %}">
+          <i class="fa-solid fa-receipt"></i>
+          <span>Sales</span>
+        </a>
+        <a href="{% url 'inventory:overview' %}"
+           class="quick-nav-item {% if current_view == 'inventory:overview' or current_view == 'inventory:log' %}active{% endif %}">
+          <i class="fa-solid fa-warehouse"></i>
+          <span>Inventory</span>
+        </a>
+
+      {% elif request.user.role == 'cashier' %}
+        <a href="{% url 'cashier_dashboard' %}"
+           class="quick-nav-item {% if current_view == 'cashier_dashboard' %}active{% endif %}">
+          <i class="fa-solid fa-house"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="{% url 'pos:screen' %}"
+           class="quick-nav-item {% if current_view == 'POS:screen' or current_view == 'pos:screen' %}active{% endif %}">
+          <i class="fa-solid fa-cash-register"></i>
+          <span>POS</span>
+        </a>
+        <a href="{% url 'orders:order_list' %}"
+           class="quick-nav-item {% if current_view == 'orders:order_list' or current_view == 'orders:order_detail' %}active{% endif %}">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span>Orders</span>
+        </a>
+        <a href="{% url 'product_list' %}"
+           class="quick-nav-item {% if current_view == 'product_list' %}active{% endif %}">
+          <i class="fa-solid fa-box"></i>
+          <span>Products</span>
+        </a>
+
+      {% elif request.user.role == 'customer' %}
+        <a href="{% url 'customer_dashboard' %}"
+           class="quick-nav-item {% if current_view == 'customer_dashboard' %}active{% endif %}">
+          <i class="fa-solid fa-house"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="{% url 'product_list' %}"
+           class="quick-nav-item {% if current_view == 'product_list' %}active{% endif %}">
+          <i class="fa-solid fa-store"></i>
+          <span>Shop</span>
+        </a>
+        <a href="{% url 'cart:cart_detail' %}"
+           class="quick-nav-item {% if current_view == 'cart:cart_detail' %}active{% endif %}">
+          <i class="fa-solid fa-cart-shopping"></i>
+          <span>Cart</span>
+        </a>
+        <a href="{% url 'orders:customer_order_list' %}"
+           class="quick-nav-item {% if current_view == 'orders:customer_order_list' or current_view == 'orders:order_confirmation' or current_view == 'orders:order_summary' %}active{% endif %}">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span>Orders</span>
+        </a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endwith %}
+{% endif %}

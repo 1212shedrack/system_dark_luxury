@@ -544,8 +544,9 @@ body {
   }
 
   .pos-left {
-    height: calc(100vh - 48px);
+    height: calc(100vh - 48px - 82px - env(safe-area-inset-bottom, 0px));
     overflow: hidden;
+    padding-bottom: 8px;
   }
 
   .pos-right {
@@ -574,8 +575,12 @@ body {
 
 @media (max-width: 400px) {
   .product-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .pos-stats-inline { display: none; }
+  .pos-topbar { padding: 8px 10px; }
+  .pos-brand { font-size: 12px; }
+  .pos-right { max-width: 100%; }
+  .stat-pill { min-width: 0; }
 }

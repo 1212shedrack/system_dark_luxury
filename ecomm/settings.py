@@ -3,12 +3,19 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 import dj_database_url
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Load local .env file when present (Render/production uses platform env vars)
 load_dotenv(BASE_DIR / '.env')
+
+DJANGO_ENV = os.environ.get('DJANGO_ENV', '').strip().lower()
+if DJANGO_ENV not in ('', 'development', 'production'):
+    raise ImproperlyConfigured(
+        "DJANGO_ENV must be either 'development' or 'production'."
+    )
 
 # Quick-start development settings - unsuitable for production
 AUTH_USER_MODEL = 'accounts.User'
@@ -102,10 +109,23 @@ TEMPLATES = [
 WSGI_APPLICATION = "ecomm.wsgi.application"
 
 # Database
-# Local development uses SQLite (db.sqlite3) when DATABASE_URL is unset/empty.
-# Online production (e.g. Render) sets DATABASE_URL to connect to Supabase PostgreSQL.
+# Explicit DJANGO_ENV controls the database backend. The DATABASE_URL fallback
+# preserves existing deployments that predate DJANGO_ENV.
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
-if DATABASE_URL:
+USE_PRODUCTION_DATABASE = (
+    DJANGO_ENV == 'production'
+    or (DJANGO_ENV == '' and bool(DATABASE_URL))
+)
+
+if DJANGO_ENV == 'development':
+    DATABASE_URL = ''
+    USE_PRODUCTION_DATABASE = False
+
+if USE_PRODUCTION_DATABASE:
+    if not DATABASE_URL:
+        raise ImproperlyConfigured(
+            'DATABASE_URL is required when DJANGO_ENV=production.'
+        )
     parsed_db = urlparse(DATABASE_URL)
     db_query = dict(parse_qsl(parsed_db.query, keep_blank_values=True))
     is_pgbouncer_param = 'pgbouncer' in db_query
@@ -174,8 +194,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 
 # Static & Media files (CSS, JavaScript, Images)
-# Local dev uses media/ on disk; online uses Supabase Storage when SUPABASE_S3_* env vars are set.
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_ROOT = BASE_DIR / 'media'
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
@@ -183,19 +202,32 @@ WHITENOISE_USE_FINDERS = True
 
 SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', 'aawefyzqlyzbztjynmic').strip()
 SUPABASE_S3_BUCKET_NAME = os.environ.get('SUPABASE_S3_BUCKET_NAME', 'media').strip()
-SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '134d0fe83b8478a6a7705e4c98c038c9').strip()
-SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', 'b951783d6c7c895bf587e952203debc224d89a9b930fa988dfbc520b9528d4c3').strip()
+SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '6f50b9565f8b14b007ad389e3473c6f5').strip()
+SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', 'e29de689fcccd6e892adf35f2f936f23afeb412ea4172ee2d8673fb70b7a096c').strip()
 SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', 'https://aawefyzqlyzbztjynmic.storage.supabase.co/storage/v1/s3').strip()
 SUPABASE_S3_REGION_NAME = os.environ.get('SUPABASE_S3_REGION_NAME', 'eu-west-1').strip()
 
-USE_SUPABASE_STORAGE = all([
-    SUPABASE_S3_BUCKET_NAME,
-    SUPABASE_S3_ACCESS_KEY_ID,
-    SUPABASE_S3_SECRET_ACCESS_KEY,
-    SUPABASE_S3_ENDPOINT_URL,
-])
+USE_PRODUCTION_STORAGE = (
+    DJANGO_ENV == 'production'
+    or (DJANGO_ENV == '' and bool(DATABASE_URL))
+)
 
-if USE_SUPABASE_STORAGE:
+if USE_PRODUCTION_STORAGE:
+    required_supabase_storage = {
+        'SUPABASE_S3_BUCKET_NAME': SUPABASE_S3_BUCKET_NAME,
+        'SUPABASE_S3_ACCESS_KEY_ID': SUPABASE_S3_ACCESS_KEY_ID,
+        'SUPABASE_S3_SECRET_ACCESS_KEY': SUPABASE_S3_SECRET_ACCESS_KEY,
+        'SUPABASE_S3_ENDPOINT_URL': SUPABASE_S3_ENDPOINT_URL,
+    }
+    missing_supabase_storage = [
+        name for name, value in required_supabase_storage.items() if not value
+    ]
+    if missing_supabase_storage:
+        raise ImproperlyConfigured(
+            'Missing production Supabase Storage variables: '
+            + ', '.join(missing_supabase_storage)
+        )
+
     s3_options = {
         'access_key': SUPABASE_S3_ACCESS_KEY_ID,
         'secret_key': SUPABASE_S3_SECRET_ACCESS_KEY,
@@ -225,6 +257,10 @@ else:
     MEDIA_URL = '/media/'
     DEFAULT_STORAGE_CONFIG = {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        'OPTIONS': {
+            'location': MEDIA_ROOT,
+            'base_url': MEDIA_URL,
+        },
     }
 
 STORAGES = {

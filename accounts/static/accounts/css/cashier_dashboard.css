@@ -284,8 +284,12 @@
 }
 
 @media (max-width: 768px) {
+  .cdash-wrap { width: 100%; min-width: 0; }
+  .cdash-header { width: 100%; }
+  .cdash-card { min-width: 0; }
   .cdash-two-col { grid-template-columns: 1fr; }
   .cdash-chart-wrap { height: 160px; }
+  .cdash-table-wrap { max-width: 100%; }
 }
 
 @media (max-width: 640px) {
@@ -303,4 +307,9 @@
 
 @media (max-width: 400px) {
   .cdash-stat-grid { grid-template-columns: 1fr 1fr; }
+  .cdash-wrap { padding: .85rem; }
+  .cdash-stat { min-width: 0; gap: 8px; }
+  .cdash-stat-val { font-size: 14px; overflow-wrap: anywhere; }
+  .cdash-chart-wrap,
+  .cdash-chart-wrap.cdash-chart-sm { height: 150px; padding: 10px; }
 }

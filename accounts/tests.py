@@ -1,11 +1,13 @@
 import re
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 import dj_database_url
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import Client, TestCase, override_settings
+from django.template.loader import render_to_string
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from orders.models import Order, OrderItem
@@ -34,6 +36,16 @@ class AccountsPhase0Tests(TestCase):
             email='customer1@example.com',
             password='Password123!',
             role='customer',
+        )
+
+    def test_development_database_and_storage_backends(self):
+        self.assertEqual(
+            settings.DATABASES['default']['ENGINE'],
+            'django.db.backends.sqlite3',
+        )
+        self.assertEqual(
+            settings.STORAGES['default']['BACKEND'],
+            'django.core.files.storage.FileSystemStorage',
         )
 
     def test_dashboards_enforce_role_permissions(self):
@@ -204,3 +216,46 @@ class AccountsPhase0Tests(TestCase):
         self.assertRedirects(post_resp_2, reverse('login'), fetch_redirect_response=False)
         user2 = User.objects.get(username='vercel_cust_2')
         self.assertIsNone(user2.email)
+
+
+class BottomNavigationTemplateTests(SimpleTestCase):
+    def render_navigation(self, role, view_name='', is_superuser=False):
+        request = RequestFactory().get('/')
+        request.session = {}
+        request.user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=is_superuser,
+            role=role,
+        )
+        request.resolver_match = SimpleNamespace(view_name=view_name)
+        return render_to_string(
+            'accounts/includes/bottom_navigation.html',
+            request=request,
+        )
+
+    def test_admin_navigation(self):
+        html = self.render_navigation('admin', 'admin_dashboard')
+        self.assertIn('>Dashboard</span>', html)
+        self.assertIn('>Products</span>', html)
+        self.assertIn('>Sales</span>', html)
+        self.assertIn('>Inventory</span>', html)
+        self.assertNotIn('>POS</span>', html)
+        self.assertNotIn('>Shop</span>', html)
+
+    def test_cashier_navigation(self):
+        html = self.render_navigation('cashier', 'POS:screen')
+        self.assertIn('>Dashboard</span>', html)
+        self.assertIn('>POS</span>', html)
+        self.assertIn('>Orders</span>', html)
+        self.assertIn('>Products</span>', html)
+        self.assertNotIn('>Inventory</span>', html)
+        self.assertNotIn('>Cart</span>', html)
+
+    def test_customer_navigation(self):
+        html = self.render_navigation('customer', 'orders:customer_order_list')
+        self.assertIn('>Dashboard</span>', html)
+        self.assertIn('>Shop</span>', html)
+        self.assertIn('>Cart</span>', html)
+        self.assertIn('>Orders</span>', html)
+        self.assertNotIn('>Sales</span>', html)
+        self.assertNotIn('>Inventory</span>', html)
