@@ -66,6 +66,7 @@ function renderCart() {
   const totalQtyEl = document.getElementById('total-qty');
   const totalAmtEl = document.getElementById('total-amount');
   const chargeBtn  = document.getElementById('btn-charge');
+  const mobileChargeBtn = document.getElementById('btn-charge-mobile');
 
   emptyEl.style.display = items.length ? 'none' : 'flex';
 
@@ -95,6 +96,7 @@ function renderCart() {
   totalQtyEl.textContent = totalQty;
   totalAmtEl.textContent = fmt(totalAmt);
   chargeBtn.disabled = items.length === 0;
+  mobileChargeBtn.disabled = items.length === 0;
 
   updateCartBadge(totalQty);
   renderQuickAmounts(totalAmt);

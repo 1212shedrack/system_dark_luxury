@@ -3,12 +3,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>POS Terminal ShopOS</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="{% static 'pos/css/screen.css' %}">
+<link rel="stylesheet" href="{% static 'pos/css/screen.css' %}?v=3">
 </head>
-<body>
+<body class="pos-screen">
 
 <!-- Top bar (mobile only) -->
 <div class="pos-topbar">
@@ -98,6 +98,9 @@
         <button class="btn-void" onclick="voidCart()">
           <i class="fa fa-trash"></i> Void
         </button>
+        <button class="btn-charge btn-charge-mobile" id="btn-charge-mobile" onclick="processSale()" disabled>
+          <i class="fa fa-check-circle"></i> Charge
+        </button>
         <button class="btn-close-cart" onclick="toggleMobileCart()">
           <i class="fa fa-xmark"></i>
         </button>
@@ -152,7 +155,7 @@
       </div>
     </div>
 
-    <button class="btn-charge" id="btn-charge" onclick="processSale()" disabled>
+    <button class="btn-charge btn-charge-footer" id="btn-charge" onclick="processSale()" disabled>
       <i class="fa fa-check-circle"></i> Charge
     </button>
 
@@ -173,7 +176,7 @@
   const RECEIPT_BASE_URL = '{% url "pos:receipt" 0 %}'.replace('/0/', '/');
   const SEARCH_URL       = '{% url "pos:api_search" %}';
 </script>
-<script src="{% static 'pos/js/pos.js' %}"></script>
+<script src="{% static 'pos/js/pos.js' %}?v=2"></script>
 {% include 'accounts/includes/bottom_navigation.html' %}
 </body>
 </html>
