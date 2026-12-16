@@ -2,66 +2,173 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shop</title>
-    <link rel="stylesheet" href="{% static 'products/css/list.css' %}">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Products </title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{% static 'products/css/list.css' %}">
 </head>
 <body>
-<div>
-     <!-- Dynamic Home Button -->
-{% if request.user.is_authenticated %}
-    {% if request.user.is_superuser or request.user.role == 'admin' %}
-        <a href="{% url 'admin_dashboard' %}" class="home-btn">Home</a>
-    {% elif request.user.role == 'cashier' %}
-        <a href="{% url 'cashier_dashboard' %}" class="home-btn">Home</a>
-    {% elif request.user.role == 'customer' %}
-        <a href="{% url 'customer_dashboard' %}" class="home-btn">Home</a>
-    {% endif %}
-{% endif %}
-
-</div> <br>
 <div class="container">
-<div>
-     <a href="{% url 'cart:cart_detail' %}" id="cart-link">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
-    <line x1="3" y1="6" x2="21" y2="6"/>
-    <path d="M16 10a4 4 0 01-8 0"/>
-  </svg>
-  <span id="cart-label">Cart</span>
-  <span id="cart-badge">{{ request.session.cart|length|default:0 }}</span>
-</a>
-</div>
 
-    <h2>Products</h2> <br>
-
-    <input type="text" id="search" placeholder="Search products...">
-
-    <div class="grid" id="grid">
-        {% for product in products %}
-        <div class="card">
-            {% if product.image %}
-    <img src="{{ product.image.url }}" alt="{{ product.name }}">
-{% else %}
-                <div class="no-image-placeholder" role="img" aria-label="No image available">No image</div>
-{% endif %}
-            <h3>{{ product.name }}</h3>
-            <p>{{ product.price }} TZS</p>
-            <small>Stock: {{ product.quantity }}</small>
-            <p>{{ product.description }}</p>
-<a href="{% url 'cart:cart_add' product.id %}" id="btn-add-cart">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/>
-    <line x1="3" y1="6" x2="21" y2="6"/>
-    <path d="M16 10a4 4 0 01-8 0"/>
-    <line x1="12" y1="13" x2="12" y2="17"/>
-    <line x1="10" y1="15" x2="14" y2="15"/>
-  </svg>
-  <span>+Cart</span>
-</a>        </div>
-        {% endfor %}
+  <div class="topbar">
+    <div class="topbar-left">
+      {% if request.user.is_authenticated %}
+        {% if request.user.is_superuser or request.user.role == 'admin' %}
+          <a href="{% url 'admin_dashboard' %}" class="home-btn">
+            <i class="fa-solid fa-house"></i> Home
+          </a>
+          <a href="{% url 'manage_products' %}" class="home-btn">
+            <i class="fa-solid fa-sliders"></i> Manage
+          </a>
+        {% elif request.user.role == 'cashier' %}
+          <a href="{% url 'cashier_dashboard' %}" class="home-btn">
+            <i class="fa-solid fa-house"></i> Home
+          </a>
+          <a href="{% url 'add_product' %}" class="home-btn">
+            <i class="fa-solid fa-plus"></i> Add Product
+          </a>
+        {% elif request.user.role == 'customer' %}
+          <a href="{% url 'customer_dashboard' %}" class="home-btn">
+            <i class="fa-solid fa-house"></i> Home
+          </a>
+        {% endif %}
+      {% endif %}
     </div>
+
+    <a href="{% url 'cart:cart_detail' %}" id="cart-link">
+      <i class="fa-solid fa-cart-shopping"></i>
+      <span id="cart-label">Cart</span>
+      <span id="cart-badge">{{ cart_total|default:0 }}</span>
+    </a>
+  </div>
+
+  <div class="shop-head">
+    <h2>Products</h2>
+  </div>
+
+  {% if messages %}
+  <div class="messages-stack">
+    {% for message in messages %}
+      <div class="flash-msg flash-{{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <form method="get" class="shop-filters">
+    <input type="text"
+           id="search"
+           name="q"
+           value="{{ q }}"
+           placeholder="Search products, SKU, or category...">
+
+    <select name="category" aria-label="Filter by category">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if category_id == cat.id|stringformat:'s' %}selected{% endif %}>
+          {{ cat.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="stock" aria-label="Filter by availability">
+      <option value="">All Availability</option>
+      <option value="in" {% if stock_filter == 'in' %}selected{% endif %}>In Stock</option>
+      <option value="low" {% if stock_filter == 'low' %}selected{% endif %}>Low Stock</option>
+      <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of Stock</option>
+    </select>
+
+    <select name="sort" aria-label="Sort products">
+      <option value="name" {% if sort == 'name' %}selected{% endif %}>Name A–Z</option>
+      <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Price Low–High</option>
+      <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price High–Low</option>
+      <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest</option>
+    </select>
+
+    <button type="submit" class="btn-apply">Filter</button>
+    {% if q or category_id or stock_filter %}
+      <a href="{% url 'product_list' %}" class="btn-clear">Reset</a>
+    {% endif %}
+  </form>
+
+  <div class="grid" id="grid">
+    {% for product in products %}
+    <article class="card" data-search-text="{{ product.name|lower }} {{ product.sku|default:''|lower }} {{ product.category.name|default:''|lower }}">
+      <a href="{% url 'product_detail' product.id %}" class="card-img-link" aria-label="View {{ product.name }}">
+        {% if product.image %}
+          <img src="{{ product.image.url }}"
+               alt="{{ product.name }}"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+          <div class="no-image-placeholder" style="display:none;" role="img" aria-label="No image available">
+            <i class="fa-regular fa-image"></i>
+            <span>Image unavailable</span>
+          </div>
+        {% else %}
+          <div class="no-image-placeholder" role="img" aria-label="No image available">
+            <i class="fa-regular fa-gem"></i>
+            <span>No image</span>
+          </div>
+        {% endif %}
+      </a>
+
+      <div class="card-content">
+        <div class="card-badges">
+          <span class="cat-badge">{{ product.category.name|default:"General" }}</span>
+          {% if product.stock_status == 'out' %}
+            <span class="stock-pill stock-out">Out of Stock</span>
+          {% elif product.stock_status == 'low' %}
+            <span class="stock-pill stock-low">Low Stock</span>
+          {% else %}
+            <span class="stock-pill stock-in">In Stock</span>
+          {% endif %}
+        </div>
+
+        <h3>
+          <a href="{% url 'product_detail' product.id %}" class="card-title-link">{{ product.name }}</a>
+        </h3>
+
+        <p class="card-price">TZS {{ product.price|floatformat:0 }}</p>
+
+        <small class="card-stock">
+          Stock: {{ product.display_quantity }} {{ product.unit }}
+          {% if product.sku %} · SKU {{ product.sku }}{% endif %}
+        </small>
+
+        {% if product.description %}
+          <p class="card-desc">{{ product.description|truncatewords:14 }}</p>
+        {% endif %}
+      </div>
+
+      <div class="card-footer">
+        <a href="{% url 'product_detail' product.id %}" class="btn-details">Details</a>
+        {% if product.quantity > 0 %}
+          <a href="{% url 'cart:cart_add' product.id %}" class="btn-add-cart">
+            <i class="fa-solid fa-cart-plus"></i>
+            <span>+ Cart</span>
+          </a>
+        {% else %}
+          <span class="btn-add-disabled">Out of Stock</span>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="pagination" aria-label="Shop pages">
+    {% if page_obj.has_previous %}
+      <a class="page-btn" href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&category={{ category_id|urlencode }}&stock={{ stock_filter|urlencode }}&sort={{ sort|urlencode }}">
+        <i class="fa-solid fa-chevron-left"></i> Prev
+      </a>
+    {% endif %}
+    <span class="page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="page-btn" href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&category={{ category_id|urlencode }}&stock={{ stock_filter|urlencode }}&sort={{ sort|urlencode }}">
+        Next <i class="fa-solid fa-chevron-right"></i>
+      </a>
+    {% endif %}
+  </nav>
+  {% endif %}
 
 </div>
 

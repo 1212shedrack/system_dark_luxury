@@ -152,6 +152,30 @@ table.cart-table td {
   font-size: .95rem;
 }
 
+.cart-product-link {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.cart-product-name-link {
+  display: inline-flex;
+  flex-direction: column;
+  gap: .15rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.cart-product-name-link:hover .product-name,
+.cart-product-name-link:hover .card-name {
+  color: var(--accent);
+}
+
+.cart-detail-hint {
+  font-size: .72rem;
+  color: var(--accent-dim);
+  letter-spacing: .03em;
+}
+
 .price-cell, .total-cell {
   font-variant-numeric: tabular-nums;
   color: var(--text);

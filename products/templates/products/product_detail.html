@@ -1,0 +1,178 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ product.name }}Product Details</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{% static 'products/css/detail.css' %}">
+</head>
+<body>
+<div class="detail-wrap">
+
+  <div class="detail-topbar">
+    <a href="{{ back_url }}" class="nav-pill">
+      <i class="fa-solid fa-arrow-left"></i>
+      <span>{{ back_label }}</span>
+    </a>
+
+    <div class="topbar-right">
+      {% if is_admin %}
+        <a href="{% url 'update_product' product.pk %}" class="nav-pill gold-outline">
+          <i class="fa-solid fa-pen-to-square"></i>
+          <span>Edit Product</span>
+        </a>
+      {% endif %}
+      <a href="{% url 'cart:cart_detail' %}" class="nav-pill">
+        <i class="fa-solid fa-cart-shopping"></i>
+        <span>Cart</span>
+        <span class="cart-pill-count">{{ cart_total|default:0 }}</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="detail-card">
+    <div class="detail-media">
+      {% if product.image %}
+        <img
+          src="{{ product.image.url }}"
+          alt="{{ product.name }}"
+          class="detail-img"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+        >
+        <div class="detail-img-fallback" style="display:none;" role="img" aria-label="No image available">
+          <i class="fa-regular fa-image"></i>
+          <span>Image Unavailable</span>
+        </div>
+      {% else %}
+        <div class="detail-img-fallback" role="img" aria-label="No image available">
+          <i class="fa-regular fa-gem"></i>
+          <span>No Product Image</span>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="detail-body">
+      <div class="badge-row">
+        <span class="badge-category">
+          <i class="fa-solid fa-tag"></i>
+          {{ product.category.name|default:"Uncategorized" }}
+        </span>
+
+        {% if product.stock_status == 'out' %}
+          <span class="stock-pill stock-out">Out of Stock</span>
+        {% elif product.stock_status == 'low' %}
+          <span class="stock-pill stock-low">Low Stock</span>
+        {% else %}
+          <span class="stock-pill stock-in">In Stock</span>
+        {% endif %}
+
+        {% if is_admin %}
+          {% if product.is_active %}
+            <span class="status-pill status-active">Active</span>
+          {% else %}
+            <span class="status-pill status-inactive">Inactive</span>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <h1 class="detail-title">{{ product.name }}</h1>
+
+      <div class="detail-price-row">
+        <span class="detail-price">TZS {{ product.price|floatformat:0 }}</span>
+        <span class="detail-unit">per {{ product.get_unit_display }}</span>
+      </div>
+
+      <div class="detail-description">
+        <h3>Description</h3>
+        {% if product.description %}
+          <p>{{ product.description|linebreaksbr }}</p>
+        {% else %}
+          <p class="muted-italic">No description provided for this product.</p>
+        {% endif %}
+      </div>
+
+      <div class="spec-grid">
+        <div class="spec-item">
+          <span class="spec-label">SKU / Code</span>
+          <span class="spec-val">{{ product.sku|default:"—" }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Barcode</span>
+          <span class="spec-val">{{ product.barcode|default:"—" }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Available Stock</span>
+          <span class="spec-val">{{ product.display_quantity }} {{ product.unit }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Product ID</span>
+          <span class="spec-val">#{{ product.id }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Category</span>
+          <span class="spec-val">{{ product.category.name|default:"Uncategorized" }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Selling Unit</span>
+          <span class="spec-val">{{ product.get_unit_display }}{% if product.allow_decimal %} (Fractional OK){% endif %}</span>
+        </div>
+
+        {% if show_cost_price %}
+        <div class="spec-item spec-admin">
+          <span class="spec-label">Cost Price (Admin)</span>
+          <span class="spec-val">
+            {% if product.cost_price is not None %}
+              TZS {{ product.cost_price|floatformat:0 }}
+            {% else %}
+              —
+            {% endif %}
+          </span>
+        </div>
+        <div class="spec-item spec-admin">
+          <span class="spec-label">Unit Margin (Admin)</span>
+          <span class="spec-val">
+            {% if profit_margin is not None %}
+              TZS {{ profit_margin|floatformat:0 }}
+            {% else %}
+              —
+            {% endif %}
+          </span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Created</span>
+          <span class="spec-val">{{ product.created_at|date:"M d, Y H:i" }}</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label">Last Updated</span>
+          <span class="spec-val">{{ product.updated_at|date:"M d, Y H:i" }}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="detail-actions">
+        {% if product.is_active and product.quantity > 0 %}
+          <a href="{% url 'cart:cart_add' product.id %}" class="btn-gold">
+            <i class="fa-solid fa-cart-plus"></i>
+            Add to Cart
+          </a>
+        {% else %}
+          <span class="btn-disabled">
+            <i class="fa-solid fa-ban"></i>
+            {% if not product.is_active %}Unavailable{% else %}Out of Stock{% endif %}
+          </span>
+        {% endif %}
+
+        <a href="{{ back_url }}" class="btn-secondary">
+          {{ back_label }}
+        </a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% include 'accounts/includes/bottom_navigation.html' %}
+</body>
+</html>

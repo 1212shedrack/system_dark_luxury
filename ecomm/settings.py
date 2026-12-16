@@ -21,7 +21,7 @@ if DJANGO_ENV not in ('', 'development', 'production'):
 AUTH_USER_MODEL = 'accounts.User'
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY', "a63baea47b9fea3d27d2189b913e54a" "2b84b4d30727aefdbfa98c236d1e410cf")
+SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-insecure-local-key-change-in-production')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 def env_list(name):
@@ -198,14 +198,14 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
 WHITENOISE_USE_FINDERS = True
 
-SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', 'aawefyzqlyzbztjynmic').strip()
+SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', '').strip()
 SUPABASE_S3_BUCKET_NAME = os.environ.get('SUPABASE_S3_BUCKET_NAME', 'media').strip()
-SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '6f50b9565f8b14b007ad389e3473c6f5').strip()
-SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', 'e29de689fcccd6e892adf35f2f936f23afeb412ea4172ee2d8673fb70b7a096c').strip()
-SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', 'https://aawefyzqlyzbztjynmic.supabase.co/storage/v1/s3').strip()
+SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '').strip()
+SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', '').strip()
+SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', '').strip()
 if SUPABASE_PROJECT_REF and not SUPABASE_S3_ENDPOINT_URL:
     SUPABASE_S3_ENDPOINT_URL = (
-        f"https://{SUPABASE_PROJECT_REF}.storage.supabase.co/storage/v1/s3"
+        f"https://{SUPABASE_PROJECT_REF}.supabase.co/storage/v1/s3"
     )
 SUPABASE_S3_REGION_NAME = os.environ.get('SUPABASE_S3_REGION_NAME', 'eu-west-1').strip()
 
@@ -237,6 +237,8 @@ if USE_PRODUCTION_STORAGE:
         'region_name': SUPABASE_S3_REGION_NAME,
         'endpoint_url': SUPABASE_S3_ENDPOINT_URL,
         'addressing_style': 'path',
+        'signature_version': 's3v4',
+        'default_acl': None,
         'file_overwrite': False,
         'querystring_auth': False,
     }

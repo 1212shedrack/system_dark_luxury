@@ -256,12 +256,17 @@ def product_search(request):
         is_active=True,
         quantity__gt=0,
     ).filter(
-        Q(name__icontains=q) | Q(category__name__icontains=q)
+        Q(name__icontains=q)
+        | Q(sku__icontains=q)
+        | Q(barcode__icontains=q)
+        | Q(category__name__icontains=q)
     )[:10]
 
     return JsonResponse({'results': [{
         'id':            p.id,
         'name':          p.name,
+        'sku':           p.sku or '',
+        'barcode':       p.barcode or '',
         'price':         str(p.price),
         'quantity':      float(p.quantity),
         'allow_decimal': p.allow_decimal,
@@ -280,6 +285,8 @@ def product_detail(request, pk):
     return JsonResponse({
         'id':            product.id,
         'name':          product.name,
+        'sku':           product.sku or '',
+        'barcode':       product.barcode or '',
         'price':         str(product.price),
         'quantity':      float(product.quantity),
         'allow_decimal': product.allow_decimal,

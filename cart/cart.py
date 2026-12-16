@@ -1,5 +1,4 @@
 from decimal import Decimal
-from ecomm import settings
 from products.models import Product
 
 
@@ -8,7 +7,7 @@ class Cart:
         self.session = request.session
         cart = self.session.get('cart')
 
-        if not cart:
+        if cart is None:
             cart = self.session['cart'] = {}
 
         self.cart = cart
@@ -19,7 +18,7 @@ class Cart:
         if product_id not in self.cart:
             self.cart[product_id] = {
                 'quantity': 0,
-                'price': str(product.price)
+                'price': str(product.price),
             }
 
         self.cart[product_id]['quantity'] += quantity
@@ -43,16 +42,27 @@ class Cart:
         self.session.modified = True
 
     def __iter__(self):
-        product_ids = self.cart.keys()
-        products = Product.objects.filter(id__in=product_ids)
+        product_ids = list(self.cart.keys())
+        products = Product.objects.select_related('category').filter(id__in=product_ids)
+        product_map = {str(product.id): product for product in products}
 
-        for product in products:
-            self.cart[str(product.id)]['product'] = product
+        stale_ids = [pid for pid in product_ids if pid not in product_map]
+        if stale_ids:
+            for pid in stale_ids:
+                del self.cart[pid]
+            self.save()
 
-        for item in self.cart.values():
-            item['price'] = Decimal(item['price'])
-            item['total_price'] = item['price'] * item['quantity']
-            yield item
+        for pid, item in self.cart.items():
+            product = product_map.get(pid)
+            if not product:
+                continue
+            price = Decimal(item['price'])
+            yield {
+                'quantity': item['quantity'],
+                'price': price,
+                'total_price': price * item['quantity'],
+                'product': product,
+            }
 
     def get_total_price(self):
         return sum(
@@ -64,11 +74,6 @@ class Cart:
         return sum(item['quantity'] for item in self.cart.values())
 
     def clear(self):
-        del self.session['cart']
-        self.save()
-    # cart/cart.py
-
-
-def clear(self):
-    del self.session[settings.CART_SESSION_ID]
-    self.save()
+        if 'cart' in self.session:
+            del self.session['cart']
+            self.save()

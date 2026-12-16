@@ -5,30 +5,121 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Product Management</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="{% static 'products/css/manage.css' %}">
 </head>
 <body>
 <div class="container">
 
-  <!-- Home link -->
-  <a href="{% url 'admin_dashboard' %}" class="home-link">
-    <svg viewBox="0 0 24 24" class="home-icon">
-      <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
-      <polyline points="9 22 9 12 15 12 15 22"/>
-    </svg>
-    Home
-  </a>
+  <!-- Top Utility Bar -->
+  <div class="utility-bar">
+    <a href="{% url 'admin_dashboard' %}" class="utility-link">
+      <i class="fa-solid fa-house"></i>
+      <span>Home</span>
+    </a>
+    <div class="utility-actions">
+      <a href="{% url 'product_list' %}" class="utility-link">
+        <i class="fa-solid fa-store"></i>
+        <span>Shop View</span>
+      </a>
+      <a href="{% url 'export_products_csv' %}?q={{ q|urlencode }}&category={{ category_id|urlencode }}&stock={{ stock_filter|urlencode }}&status={{ status_filter|urlencode }}&sort={{ sort|urlencode }}"
+         class="utility-link">
+        <i class="fa-solid fa-file-csv"></i>
+        <span>Export CSV</span>
+      </a>
+    </div>
+  </div>
 
-  <!-- Title + Add button -->
+  <!-- Compact Header + Add Product Button -->
   <div class="top-row">
-    <h2>Product Management</h2>
-    <a href="{% url 'add_product' %}" id="add-product-btn">
-      <svg viewBox="0 0 24 24" class="add-icon">
-        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-      </svg>
-      Add Product
+    <div>
+      <h2>Product Management</h2>
+      <p class="page-sub">Manage catalog pricing, SKU, stock, and media.</p>
+    </div>
+
+    <a href="{% url 'add_product' %}?next=manage" id="add-product-btn" class="btn-add-compact">
+      <i class="fa-solid fa-plus"></i>
+      <span>Add Product</span>
     </a>
   </div>
+
+  {% if messages %}
+  <div class="messages-stack">
+    {% for message in messages %}
+      <div class="flash-msg flash-{{ message.tags|default:'info' }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Summary KPI Strip -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">Total</span>
+      <span class="kpi-val">{{ total_count }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">In Stock</span>
+      <span class="kpi-val kpi-green">{{ in_stock_count }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Low Stock</span>
+      <span class="kpi-val kpi-amber">{{ low_stock_count }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Out of Stock</span>
+      <span class="kpi-val kpi-red">{{ out_of_stock_count }}</span>
+    </div>
+  </div>
+
+  <!-- Search & Filters -->
+  <form method="get" class="filter-bar" id="manage-filter-form">
+    <div class="search-field">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text"
+             name="q"
+             value="{{ q }}"
+             placeholder="Search name, SKU, barcode, or #ID..."
+             aria-label="Search products">
+    </div>
+
+    <select name="category" aria-label="Filter by category">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if category_id == cat.id|stringformat:'s' %}selected{% endif %}>
+          {{ cat.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="stock" aria-label="Filter by stock">
+      <option value="">All Stock</option>
+      <option value="in" {% if stock_filter == 'in' %}selected{% endif %}>In Stock</option>
+      <option value="low" {% if stock_filter == 'low' %}selected{% endif %}>Low Stock</option>
+      <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of Stock</option>
+    </select>
+
+    <select name="status" aria-label="Filter by active status">
+      <option value="">All Status</option>
+      <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+      <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+    </select>
+
+    <select name="sort" aria-label="Sort products">
+      <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest First</option>
+      <option value="name" {% if sort == 'name' %}selected{% endif %}>Name A–Z</option>
+      <option value="name_desc" {% if sort == 'name_desc' %}selected{% endif %}>Name Z–A</option>
+      <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Price Low–High</option>
+      <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price High–Low</option>
+      <option value="stock_asc" {% if sort == 'stock_asc' %}selected{% endif %}>Stock Low–High</option>
+    </select>
+
+    <div class="filter-btns">
+      <button type="submit" class="btn-filter">Apply</button>
+      {% if q or category_id or stock_filter or status_filter %}
+        <a href="{% url 'manage_products' %}" class="btn-reset">Reset</a>
+      {% endif %}
+    </div>
+  </form>
 
   {% if products %}
 
@@ -37,28 +128,87 @@
     <table>
       <thead>
         <tr>
-          <th>ID</th>
-          <th>Name</th>
+          <th>Product</th>
           <th>Category</th>
-          <th>Qty</th>
-          <th>Price</th>
-          <th>Action</th>
+          <th>Stock</th>
+          <th>Selling Price</th>
+          <th>Status</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for product in products %}
-        <tr>
-          <td>{{ product.id }}</td>
-          <td>{{ product.name }}</td>
-          <td>{{ product.category }}</td>
-          <td>{{ product.quantity }}</td>
-          <td>{{ product.price }} TZS</td>
+        <tr class="{% if not product.is_active %}row-inactive{% endif %}">
           <td>
-            <a href="{% url 'update_product' product.id %}">Edit</a>
-            <form method="post" action="{% url 'delete_product' product.id %}" style="display:inline" onsubmit="return confirm('Delete {{ product.name|escapejs }}?')">
-              {% csrf_token %}
-              <button type="submit" class="btn-delete-link">Delete</button>
-            </form>
+            <div class="prod-cell">
+              <a href="{% url 'product_detail' product.id %}?from=manage" class="thumb-link">
+                {% if product.image %}
+                  <img src="{{ product.image.url }}"
+                       alt="{{ product.name }}"
+                       class="prod-thumb"
+                       onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                  <span class="prod-thumb-fallback" style="display:none;"><i class="fa-regular fa-image"></i></span>
+                {% else %}
+                  <span class="prod-thumb-fallback"><i class="fa-regular fa-gem"></i></span>
+                {% endif %}
+              </a>
+              <div class="prod-meta">
+                <a href="{% url 'product_detail' product.id %}?from=manage" class="prod-title-link">{{ product.name }}</a>
+                <div class="prod-codes">
+                  <span>#{{ product.id }}</span>
+                  {% if product.sku %}<span>SKU: {{ product.sku }}</span>{% endif %}
+                  {% if product.barcode %}<span>BC: {{ product.barcode }}</span>{% endif %}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="cat-cell">{{ product.category.name|default:"Uncategorized" }}</td>
+          <td>
+            <div class="stock-cell">
+              <span class="stock-num">{{ product.display_quantity }} {{ product.unit }}</span>
+              {% if product.stock_status == 'out' %}
+                <span class="stock-pill stock-out">Out of Stock</span>
+              {% elif product.stock_status == 'low' %}
+                <span class="stock-pill stock-low">Low Stock</span>
+              {% else %}
+                <span class="stock-pill stock-in">In Stock</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <div class="price-cell">TZS {{ product.price|floatformat:0 }}</div>
+            {% if product.cost_price is not None %}
+              <div class="cost-sub">Cost: TZS {{ product.cost_price|floatformat:0 }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if product.is_active %}
+              <span class="active-pill is-on">Active</span>
+            {% else %}
+              <span class="active-pill is-off">Inactive</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="action-group">
+              <a href="{% url 'product_detail' product.id %}?from=manage" class="btn-act btn-view" title="View details">
+                <i class="fa-regular fa-eye"></i>
+                <span>View</span>
+              </a>
+              <a href="{% url 'update_product' product.id %}" class="btn-act btn-edit" title="Edit product">
+                <i class="fa-regular fa-pen-to-square"></i>
+                <span>Edit</span>
+              </a>
+              <form method="post"
+                    action="{% url 'delete_product' product.id %}"
+                    class="delete-product-form"
+                    data-product-name="{{ product.name }}">
+                {% csrf_token %}
+                <button type="submit" class="btn-act btn-del" title="Delete product">
+                  <i class="fa-regular fa-trash-can"></i>
+                  <span>Delete</span>
+                </button>
+              </form>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -66,42 +216,183 @@
     </table>
   </div>
 
-  <!-- ════ MOBILE CARDS ════ -->
+  <!-- ════ MOBILE / TABLET CARDS ════ -->
   <div class="mobile-cards">
     {% for product in products %}
-    <div class="m-card">
-      <div class="m-card-top">
-        <div>
-          <div class="m-product-name">{{ product.name }}</div>
-          <div class="m-product-id">#{{ product.id }} · {{ product.category }}</div>
-        </div>
-        <div class="m-price">{{ product.price }} TZS</div>
-      </div>
-      <div class="m-card-mid">
-        <span>Stock: <strong>{{ product.quantity }}</strong></span>
-      </div>
-      <div class="m-card-bottom">
-        <a href="{% url 'update_product' product.id %}" class="m-action-link">
-          <svg viewBox="0 0 24 24" class="m-action-icon"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          Edit
+    <article class="m-card {% if not product.is_active %}row-inactive{% endif %}">
+      <div class="m-card-head">
+        <a href="{% url 'product_detail' product.id %}?from=manage" class="m-thumb-wrap">
+          {% if product.image %}
+            <img src="{{ product.image.url }}"
+                 alt="{{ product.name }}"
+                 class="m-thumb"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+            <span class="m-thumb-fallback" style="display:none;"><i class="fa-regular fa-image"></i></span>
+          {% else %}
+            <span class="m-thumb-fallback"><i class="fa-regular fa-gem"></i></span>
+          {% endif %}
         </a>
-        <form method="post" action="{% url 'delete_product' product.id %}" style="display:inline" onsubmit="return confirm('Delete {{ product.name|escapejs }}?')">
+
+        <div class="m-head-info">
+          <div class="m-badges">
+            <span class="m-cat-tag">{{ product.category.name|default:"Uncategorized" }}</span>
+            {% if product.stock_status == 'out' %}
+              <span class="stock-pill stock-out">Out of Stock</span>
+            {% elif product.stock_status == 'low' %}
+              <span class="stock-pill stock-low">Low Stock</span>
+            {% else %}
+              <span class="stock-pill stock-in">In Stock</span>
+            {% endif %}
+            {% if not product.is_active %}
+              <span class="active-pill is-off">Inactive</span>
+            {% endif %}
+          </div>
+
+          <a href="{% url 'product_detail' product.id %}?from=manage" class="m-product-name">{{ product.name }}</a>
+
+          <div class="m-codes">
+            <span>#{{ product.id }}</span>
+            {% if product.sku %}<span>· SKU {{ product.sku }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="m-card-metrics">
+        <div>
+          <span class="metric-label">Selling Price</span>
+          <span class="m-price">TZS {{ product.price|floatformat:0 }}</span>
+          {% if product.cost_price is not None %}
+            <span class="cost-sub">Cost: TZS {{ product.cost_price|floatformat:0 }}</span>
+          {% endif %}
+        </div>
+        <div class="metric-right">
+          <span class="metric-label">Available Stock</span>
+          <span class="metric-stock">{{ product.display_quantity }} {{ product.unit }}</span>
+        </div>
+      </div>
+
+      <div class="m-card-bottom">
+        <a href="{% url 'product_detail' product.id %}?from=manage" class="btn-act btn-view">
+          <i class="fa-regular fa-eye"></i>
+          <span>Details</span>
+        </a>
+        <a href="{% url 'update_product' product.id %}" class="btn-act btn-edit">
+          <i class="fa-regular fa-pen-to-square"></i>
+          <span>Edit</span>
+        </a>
+        <form method="post"
+              action="{% url 'delete_product' product.id %}"
+              class="delete-product-form"
+              data-product-name="{{ product.name }}">
           {% csrf_token %}
-          <button type="submit" class="m-action-link btn-delete-link">
-            <svg viewBox="0 0 24 24" class="m-action-icon"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
-            Delete
+          <button type="submit" class="btn-act btn-del">
+            <i class="fa-regular fa-trash-can"></i>
+            <span>Delete</span>
           </button>
         </form>
       </div>
-    </div>
+    </article>
     {% endfor %}
   </div>
 
+  <!-- Pagination -->
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="pagination" aria-label="Product pages">
+    {% if page_obj.has_previous %}
+      <a class="page-btn" href="?page={{ page_obj.previous_page_number }}&q={{ q|urlencode }}&category={{ category_id|urlencode }}&stock={{ stock_filter|urlencode }}&status={{ status_filter|urlencode }}&sort={{ sort|urlencode }}">
+        <i class="fa-solid fa-chevron-left"></i> Prev
+      </a>
+    {% endif %}
+    <span class="page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="page-btn" href="?page={{ page_obj.next_page_number }}&q={{ q|urlencode }}&category={{ category_id|urlencode }}&stock={{ stock_filter|urlencode }}&status={{ status_filter|urlencode }}&sort={{ sort|urlencode }}">
+        Next <i class="fa-solid fa-chevron-right"></i>
+      </a>
+    {% endif %}
+  </nav>
+  {% endif %}
+
   {% else %}
-  <div class="empty">No products found. Add your first product.</div>
+  <div class="empty">
+    <i class="fa-regular fa-box-open"></i>
+    <p>No matching products found.</p>
+    <a href="{% url 'add_product' %}?next=manage" class="btn-add-compact">
+      <i class="fa-solid fa-plus"></i> Add Product
+    </a>
+  </div>
   {% endif %}
 
 </div>
+
+<!-- Custom Dark Luxury Delete Confirmation Modal -->
+<div class="modal-backdrop" id="delete-modal" aria-hidden="true" role="dialog" aria-labelledby="delete-modal-title">
+  <div class="modal-card">
+    <div class="modal-icon">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+    </div>
+    <h3 id="delete-modal-title">Confirm Product Removal</h3>
+    <p id="delete-modal-text">
+      Are you sure you want to delete this product? Products linked to past sales or orders will be safely deactivated instead.
+    </p>
+    <div class="modal-actions">
+      <button type="button" class="btn-modal-cancel" id="delete-modal-cancel">Cancel</button>
+      <button type="button" class="btn-modal-confirm" id="delete-modal-confirm">Confirm Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const modal = document.getElementById('delete-modal');
+  const textEl = document.getElementById('delete-modal-text');
+  const cancelBtn = document.getElementById('delete-modal-cancel');
+  const confirmBtn = document.getElementById('delete-modal-confirm');
+  let pendingForm = null;
+
+  function openModal(form) {
+    pendingForm = form;
+    const name = form.getAttribute('data-product-name') || 'this product';
+    textEl.textContent = `Delete "${name}"? If this product has linked sales or orders, it will be deactivated instead of removed.`;
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    confirmBtn.focus();
+  }
+
+  function closeModal() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    pendingForm = null;
+  }
+
+  document.querySelectorAll('.delete-product-form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      if (form.dataset.confirmed === 'true') return;
+      e.preventDefault();
+      openModal(form);
+    });
+  });
+
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function () {
+      if (!pendingForm) return;
+      pendingForm.dataset.confirmed = 'true';
+      pendingForm.submit();
+    });
+  }
+  if (modal) {
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeModal();
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal && modal.classList.contains('open')) {
+      closeModal();
+    }
+  });
+})();
+</script>
+
 {% include 'accounts/includes/bottom_navigation.html' %}
 </body>
 </html>

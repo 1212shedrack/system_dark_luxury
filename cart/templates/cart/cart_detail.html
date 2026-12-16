@@ -38,13 +38,26 @@
         {% for item in cart %}
         <tr>
           <td>
-            {% if item.product.image %}
-              <img class="product-img" src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
-            {% else %}
-              <div class="product-img no-image-placeholder" role="img" aria-label="No image available">No image</div>
-            {% endif %}
+            <a href="{% url 'product_detail' item.product.id %}?from=cart"
+               class="cart-product-link"
+               title="View {{ item.product.name }} details">
+              {% if item.product.image %}
+                <img class="product-img"
+                     src="{{ item.product.image.url }}"
+                     alt="{{ item.product.name }}"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div class="product-img no-image-placeholder" style="display:none;" role="img" aria-label="No image available">No image</div>
+              {% else %}
+                <div class="product-img no-image-placeholder" role="img" aria-label="No image available">No image</div>
+              {% endif %}
+            </a>
           </td>
-          <td><span class="product-name">{{ item.product.name }}</span></td>
+          <td>
+            <a href="{% url 'product_detail' item.product.id %}?from=cart" class="cart-product-name-link">
+              <span class="product-name">{{ item.product.name }}</span>
+              <span class="cart-detail-hint">View details</span>
+            </a>
+          </td>
           <td>
             <form class="qty-form" action="{% url 'cart:cart_update' item.product.id %}" method="post">
               {% csrf_token %}
@@ -77,13 +90,24 @@
   <div class="cart-cards">
     {% for item in cart %}
     <div class="cart-card">
-      {% if item.product.image %}
-        <img class="card-img" src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
-      {% else %}
-        <div class="card-img no-image-placeholder" role="img" aria-label="No image available">No image</div>
-      {% endif %}
+      <a href="{% url 'product_detail' item.product.id %}?from=cart"
+         class="cart-product-link"
+         title="View {{ item.product.name }} details">
+        {% if item.product.image %}
+          <img class="card-img"
+               src="{{ item.product.image.url }}"
+               alt="{{ item.product.name }}"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+          <div class="card-img no-image-placeholder" style="display:none;" role="img" aria-label="No image available">No image</div>
+        {% else %}
+          <div class="card-img no-image-placeholder" role="img" aria-label="No image available">No image</div>
+        {% endif %}
+      </a>
       <div class="card-body">
-        <div class="card-name">{{ item.product.name }}</div>
+        <a href="{% url 'product_detail' item.product.id %}?from=cart" class="cart-product-name-link">
+          <div class="card-name">{{ item.product.name }}</div>
+          <span class="cart-detail-hint">Tap for details</span>
+        </a>
         <div class="card-prices">
           <span>Unit: <strong>{{ item.price }}</strong></span>
           <span>Total: <strong>{{ item.total_price }}</strong></span>

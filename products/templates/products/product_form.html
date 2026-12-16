@@ -2,59 +2,266 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Product Form</title>
-<link rel="stylesheet" href="{% static 'products/css/form.css' %}">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% if is_edit %}Edit Product {{ product.name }}{% else %}Add Product{% endif %} </title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{% static 'products/css/form.css' %}">
 </head>
 <body>
 <div class="wrapper">
 
-  <div>
-    <!-- Dynamic Home Button -->
+  <div class="form-topbar">
+    {% if is_admin %}
+      <a href="{% url 'manage_products' %}" class="back-link">
+        <i class="fa-solid fa-arrow-left"></i> Product Management
+      </a>
+    {% else %}
+      <a href="{% url 'product_list' %}" class="back-link">
+        <i class="fa-solid fa-arrow-left"></i> Products
+      </a>
+    {% endif %}
+
     {% if request.user.is_authenticated %}
       {% if request.user.is_superuser or request.user.role == 'admin' %}
         <a href="{% url 'admin_dashboard' %}" class="back-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
-            <polyline points="9 22 9 12 15 12 15 22"/>
-          </svg>
-          Home
+          <i class="fa-solid fa-house"></i> Home
         </a>
       {% elif request.user.role == 'cashier' %}
         <a href="{% url 'cashier_dashboard' %}" class="back-link">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
-            <polyline points="9 22 9 12 15 12 15 22"/>
-          </svg>
-          Home
+          <i class="fa-solid fa-house"></i> Home
         </a>
       {% endif %}
     {% endif %}
-    
   </div>
-  <h2>Add Product</h2>
+
+  <div class="page-head">
+    <h2>{% if is_edit %}Edit Product{% else %}Add Product{% endif %}</h2>
+    {% if is_edit and product %}
+      <p class="page-subtitle">Updating #{{ product.id }} · {{ product.name }}</p>
+    {% else %}
+      <p class="page-subtitle">Create a new product entry with pricing, inventory, and media.</p>
+    {% endif %}
+  </div>
 
   <div class="form-card">
-    <form method="POST" enctype="multipart/form-data">
+    <form method="POST" enctype="multipart/form-data" id="product-form" novalidate>
       {% csrf_token %}
-      {{ form.as_p }}
+      <input type="hidden" name="status_fields_present" value="1">
+      {% if next_target %}
+        <input type="hidden" name="next" value="{{ next_target }}">
+      {% endif %}
+
+      {% if form.non_field_errors %}
+        <div class="form-alert-error">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      <div class="form-section-label">Product Identity</div>
+      <div class="field-grid">
+        <div class="field-group field-span-2">
+          <label for="{{ form.name.id_for_label }}">{{ form.name.label }} <span class="req">*</span></label>
+          {{ form.name }}
+          {{ form.name.errors }}
+        </div>
+
+        <div class="field-group">
+          <label for="{{ form.category.id_for_label }}">{{ form.category.label }} <span class="req">*</span></label>
+          {{ form.category }}
+          <datalist id="category-suggestions">
+            {% for cat in categories %}
+              <option value="{{ cat.name }}">
+            {% endfor %}
+          </datalist>
+          {{ form.category.errors }}
+        </div>
+
+        <div class="field-group">
+          <label for="{{ form.sku.id_for_label }}">{{ form.sku.label }}</label>
+          {{ form.sku }}
+          {{ form.sku.errors }}
+        </div>
+
+        <div class="field-group field-span-2">
+          <label for="{{ form.barcode.id_for_label }}">{{ form.barcode.label }}</label>
+          {{ form.barcode }}
+          {{ form.barcode.errors }}
+        </div>
+      </div>
 
       <hr class="form-divider">
 
-      <button type="submit" class="btn-save">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
-          <polyline points="17 21 17 13 7 13 7 21"/>
-          <polyline points="7 3 7 8 15 8"/>
-        </svg>
-        Save
-      </button>
+      <div class="form-section-label">Pricing &amp; Inventory</div>
+      <div class="field-grid">
+        <div class="field-group">
+          <label for="{{ form.price.id_for_label }}">{{ form.price.label }} <span class="req">*</span></label>
+          {{ form.price }}
+          {{ form.price.errors }}
+        </div>
+
+        {% if form.cost_price %}
+        <div class="field-group">
+          <label for="{{ form.cost_price.id_for_label }}">{{ form.cost_price.label }}</label>
+          {{ form.cost_price }}
+          <span class="helptext">Visible only to administrators.</span>
+          {{ form.cost_price.errors }}
+        </div>
+        {% endif %}
+
+        <div class="field-group">
+          <label for="{{ form.quantity.id_for_label }}">{{ form.quantity.label }} <span class="req">*</span></label>
+          {{ form.quantity }}
+          {{ form.quantity.errors }}
+        </div>
+
+        <div class="field-group">
+          <label for="{{ form.unit.id_for_label }}">{{ form.unit.label }}</label>
+          {{ form.unit }}
+          {{ form.unit.errors }}
+        </div>
+      </div>
+
+      <div class="checkbox-stack">
+        <label class="check-row" for="{{ form.allow_decimal.id_for_label }}">
+          {{ form.allow_decimal }}
+          <span>{{ form.allow_decimal.label }}</span>
+        </label>
+        {{ form.allow_decimal.errors }}
+
+        <label class="check-row" for="{{ form.is_active.id_for_label }}">
+          {{ form.is_active }}
+          <span>{{ form.is_active.label }}</span>
+        </label>
+        {{ form.is_active.errors }}
+      </div>
+
+      <hr class="form-divider">
+
+      <div class="form-section-label">Description &amp; Media</div>
+      <div class="field-grid">
+        <div class="field-group field-span-2">
+          <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+          {{ form.description }}
+          {{ form.description.errors }}
+        </div>
+
+        <div class="field-group field-span-2">
+          <label for="{{ form.image.id_for_label }}">{{ form.image.label }}</label>
+
+          <div class="image-upload-shell">
+            <div class="image-preview-box" id="image-preview-box">
+              {% if is_edit and product and product.image %}
+                <img
+                  src="{{ product.image.url }}"
+                  alt="{{ product.name }}"
+                  id="image-preview-img"
+                  onerror="this.style.display='none'; document.getElementById('image-preview-fallback').style.display='flex';"
+                >
+                <div class="image-preview-fallback" id="image-preview-fallback" style="display:none;">
+                  <i class="fa-regular fa-image"></i>
+                  <span>Image file unavailable</span>
+                </div>
+              {% else %}
+                <img src="" alt="Selected product preview" id="image-preview-img" style="display:none;">
+                <div class="image-preview-fallback" id="image-preview-fallback">
+                  <i class="fa-regular fa-image"></i>
+                  <span>No image selected</span>
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="image-input-col">
+              {{ form.image }}
+              <span class="helptext" id="image-file-meta">Accepted: JPG, PNG, WebP · Max size 5 MB.</span>
+              {{ form.image.errors }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        {% if is_admin %}
+          <a href="{% url 'manage_products' %}" class="btn-cancel">Cancel</a>
+        {% else %}
+          <a href="{% url 'product_list' %}" class="btn-cancel">Cancel</a>
+        {% endif %}
+        <button type="submit" class="btn-save">
+          <i class="fa-solid fa-floppy-disk"></i>
+          {% if is_edit %}Save Changes{% else %}Save Product{% endif %}
+        </button>
+      </div>
     </form>
   </div>
 
 </div>
+
+<script>
+(function () {
+  const fileInput = document.getElementById('{{ form.image.id_for_label }}');
+  const previewImg = document.getElementById('image-preview-img');
+  const previewFallback = document.getElementById('image-preview-fallback');
+  const fileMeta = document.getElementById('image-file-meta');
+  const clearCheckbox = document.getElementById('image-clear_id');
+
+  if (!fileInput || !previewImg || !previewFallback) return;
+
+  const originalSrc = previewImg.getAttribute('src') || '';
+
+  fileInput.addEventListener('change', function () {
+    const file = this.files && this.files[0];
+    if (!file) {
+      if (originalSrc) {
+        previewImg.src = originalSrc;
+        previewImg.style.display = 'block';
+        previewFallback.style.display = 'none';
+      } else {
+        previewImg.style.display = 'none';
+        previewFallback.style.display = 'flex';
+      }
+      if (fileMeta) fileMeta.textContent = 'Accepted: JPG, PNG, WebP · Max size 5 MB.';
+      return;
+    }
+
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+    if (file.size > 5 * 1024 * 1024) {
+      if (fileMeta) {
+        fileMeta.textContent = `Selected "${file.name}" (${sizeMb} MB) exceeds the 5 MB limit.`;
+        fileMeta.classList.add('meta-warn');
+      }
+    } else if (fileMeta) {
+      fileMeta.textContent = `Selected: ${file.name} (${sizeMb} MB)`;
+      fileMeta.classList.remove('meta-warn');
+    }
+
+    if (clearCheckbox) clearCheckbox.checked = false;
+
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      previewImg.src = ev.target.result;
+      previewImg.style.display = 'block';
+      previewFallback.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  if (clearCheckbox) {
+    clearCheckbox.addEventListener('change', function () {
+      if (this.checked) {
+        fileInput.value = '';
+        previewImg.style.display = 'none';
+        previewFallback.style.display = 'flex';
+        if (fileMeta) fileMeta.textContent = 'Current image will be removed on save.';
+      } else if (originalSrc) {
+        previewImg.src = originalSrc;
+        previewImg.style.display = 'block';
+        previewFallback.style.display = 'none';
+        if (fileMeta) fileMeta.textContent = 'Accepted: JPG, PNG, WebP · Max size 5 MB.';
+      }
+    });
+  }
+})();
+</script>
 
 {% include 'accounts/includes/bottom_navigation.html' %}
 </body>

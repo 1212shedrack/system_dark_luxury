@@ -1,10 +1,11 @@
 from decimal import Decimal
 from io import BytesIO
+import tempfile
 from unittest.mock import MagicMock, patch
 from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from POS.models import Sale, SaleItem
@@ -216,3 +217,185 @@ class ProductsPhase0Tests(TestCase):
         with patch.object(old_image, 'delete') as mock_delete:
             delete_replaced_image_after_save(Product, updated)
             mock_delete.assert_called_once_with(save=False)
+
+    def test_product_form_preserves_category_name_on_edit(self):
+        form = ProductForm(instance=self.product)
+        self.assertEqual(form.initial['category'], 'Accessories')
+        self.assertIn('value="Accessories"', str(form['category']))
+
+    def test_sku_barcode_blank_null_uniqueness_and_cost_price_permission(self):
+        cashier_form = ProductForm(include_cost_price=False)
+        self.assertNotIn('cost_price', cashier_form.fields)
+
+        p1_form = ProductForm({
+            'name': 'Luxury Pen',
+            'category': 'Stationery',
+            'sku': '  PEN-01 ',
+            'barcode': ' 12345678 ',
+            'quantity': '10',
+            'price': '25000',
+            'cost_price': '15000',
+        })
+        self.assertTrue(p1_form.is_valid(), p1_form.errors)
+        p1 = p1_form.save()
+        self.assertEqual(p1.sku, 'PEN-01')
+        self.assertEqual(p1.barcode, '12345678')
+        self.assertEqual(p1.cost_price, Decimal('15000'))
+
+        # Blank SKU and barcode normalize to None for multiple products
+        p2_form = ProductForm({
+            'name': 'Blank Code 1',
+            'category': 'Stationery',
+            'sku': '',
+            'barcode': '   ',
+            'quantity': '4',
+            'price': '1000',
+        })
+        self.assertTrue(p2_form.is_valid(), p2_form.errors)
+        p2 = p2_form.save()
+        self.assertIsNone(p2.sku)
+        self.assertIsNone(p2.barcode)
+
+        # Duplicate SKU or barcode raises validation error
+        dup_form = ProductForm({
+            'name': 'Duplicate SKU Item',
+            'category': 'Stationery',
+            'sku': 'pen-01',
+            'barcode': '12345678',
+            'quantity': '2',
+            'price': '500',
+        })
+        self.assertFalse(dup_form.is_valid())
+        self.assertIn('sku', dup_form.errors)
+        self.assertIn('barcode', dup_form.errors)
+
+    def test_product_detail_permissions_and_cost_price_visibility(self):
+        self.product.sku = 'CUFF-99'
+        self.product.barcode = '99887766'
+        self.product.cost_price = Decimal('9000.00')
+        self.product.save()
+
+        self.client.force_login(self.customer)
+        cust_resp = self.client.get(reverse('product_detail', args=[self.product.pk]))
+        self.assertEqual(cust_resp.status_code, 200)
+        self.assertContains(cust_resp, 'Gold Cufflinks')
+        self.assertContains(cust_resp, 'CUFF-99')
+        self.assertNotContains(cust_resp, 'Cost Price (Admin)')
+
+        self.client.force_login(self.admin)
+        admin_resp = self.client.get(reverse('product_detail', args=[self.product.pk]))
+        self.assertEqual(admin_resp.status_code, 200)
+        self.assertContains(admin_resp, 'Cost Price (Admin)')
+        self.assertContains(admin_resp, '9000')
+
+        self.product.is_active = False
+        self.product.save(update_fields=['is_active'])
+        self.client.force_login(self.customer)
+        self.assertEqual(
+            self.client.get(reverse('product_detail', args=[self.product.pk])).status_code,
+            404,
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse('product_detail', args=[self.product.pk])).status_code,
+            200,
+        )
+
+    def test_manage_products_filters_and_csv_export(self):
+        self.product.sku = 'GF-100'
+        self.product.save(update_fields=['sku'])
+        out_prod = Product.objects.create(
+            name='Silk Scarf',
+            category=self.category,
+            quantity=Decimal('0'),
+            price=Decimal('8000.00'),
+            sku='SC-000',
+            is_active=True,
+        )
+        self.client.force_login(self.admin)
+
+        search_resp = self.client.get(reverse('manage_products'), {'q': 'GF-100'})
+        self.assertEqual(search_resp.status_code, 200)
+        self.assertContains(search_resp, 'Gold Cufflinks')
+        self.assertNotContains(search_resp, 'Silk Scarf')
+
+        stock_resp = self.client.get(reverse('manage_products'), {'stock': 'out'})
+        self.assertEqual(stock_resp.status_code, 200)
+        self.assertContains(stock_resp, out_prod.name)
+        self.assertNotContains(stock_resp, 'Gold Cufflinks')
+
+        csv_resp = self.client.get(reverse('export_products_csv'))
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertIn('text/csv', csv_resp['Content-Type'])
+        self.assertIn('Gold Cufflinks', csv_resp.content.decode('utf-8'))
+
+    def test_product_image_upload_display_and_replacement_workflow(self):
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(
+                MEDIA_ROOT=tmp_media,
+                STORAGES={
+                    'default': {
+                        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+                        'OPTIONS': {'location': tmp_media, 'base_url': '/media/'},
+                    },
+                    'staticfiles': {
+                        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+                    },
+                },
+            ):
+                png_buf = BytesIO()
+                Image.new('RGB', (12, 12), (212, 169, 74)).save(png_buf, format='PNG')
+                uploaded = SimpleUploadedFile(
+                    'luxury_watch.png',
+                    png_buf.getvalue(),
+                    content_type='image/png',
+                )
+
+                self.client.force_login(self.admin)
+                create_resp = self.client.post(
+                    reverse('add_product') + '?next=manage',
+                    {
+                        'name': 'Obsidian Watch',
+                        'category': 'Watches',
+                        'sku': 'OBS-1',
+                        'quantity': '6',
+                        'unit': 'piece',
+                        'price': '45000',
+                        'cost_price': '30000',
+                        'status_fields_present': '1',
+                        'is_active': 'on',
+                        'image': uploaded,
+                    },
+                )
+                self.assertRedirects(create_resp, reverse('manage_products'))
+
+                created = Product.objects.get(name='Obsidian Watch')
+                self.assertTrue(bool(created.image))
+                original_image_name = created.image.name
+
+                list_resp = self.client.get(reverse('product_list'))
+                self.assertContains(list_resp, created.image.url)
+                detail_resp = self.client.get(reverse('product_detail', args=[created.pk]))
+                self.assertContains(detail_resp, created.image.url)
+
+                # Updating price without uploading a new image preserves original image
+                upd_resp = self.client.post(
+                    reverse('update_product', args=[created.pk]),
+                    {
+                        'name': 'Obsidian Watch',
+                        'category': 'Watches',
+                        'sku': 'OBS-1',
+                        'quantity': '6',
+                        'unit': 'piece',
+                        'price': '47000',
+                        'cost_price': '30000',
+                        'status_fields_present': '1',
+                        'is_active': 'on',
+                    },
+                )
+                self.assertRedirects(upd_resp, reverse('manage_products'))
+                created.refresh_from_db()
+                self.assertEqual(created.image.name, original_image_name)
+
+                # Clean up file before TemporaryDirectory exits on Windows
+                created.image.delete(save=False)
