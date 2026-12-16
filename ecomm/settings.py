@@ -202,8 +202,10 @@ SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', 'aawefyzqlyzbztjyn
 SUPABASE_S3_BUCKET_NAME = os.environ.get('SUPABASE_S3_BUCKET_NAME', 'media').strip()
 SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '6f3dffd3f6abbac9e98eae502a778849').strip()
 SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', '9915a0f89271892e9f78f69d139527295f0915e40d80ea4f0701b54c2f702377').strip()
-SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', 'https://aawefyzqlyzbztjynmic.storage.supabase.co/storage/v1/s3
-').strip()
+SUPABASE_S3_ENDPOINT_URL = os.environ.get(
+    'SUPABASE_S3_ENDPOINT_URL',
+    'https://aawefyzqlyzbztjynmic.storage.supabase.co/storage/v1/s3',
+).strip()
 if SUPABASE_PROJECT_REF and not SUPABASE_S3_ENDPOINT_URL:
     SUPABASE_S3_ENDPOINT_URL = (
         f"https://{SUPABASE_PROJECT_REF}.supabase.co/storage/v1/s3"
