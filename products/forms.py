@@ -114,13 +114,18 @@ class ProductForm(forms.ModelForm):
             return image
         if not isinstance(image, UploadedFile):
             return image
-        if getattr(image, 'size', 0) > 5 * 1024 * 1024:
-            raise ValidationError('Image files must be 5 MB or smaller.')
+        # Vercel Serverless Functions enforce a strict 4.5 MB request body limit.
+        if getattr(image, 'size', 0) > 4 * 1024 * 1024:
+            raise ValidationError(
+                'Image files must be 4 MB or smaller for cloud upload.'
+            )
         content_type = getattr(image, 'content_type', '').lower()
         if content_type and content_type not in (
             'image/jpeg',
             'image/jpg',
+            'image/pjpeg',
             'image/png',
+            'image/x-png',
             'image/webp',
         ):
             raise ValidationError(

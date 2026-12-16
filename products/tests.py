@@ -98,6 +98,21 @@ class ProductsPhase0Tests(TestCase):
         })
         self.assertTrue(no_image_form.is_valid(), no_image_form.errors)
 
+    def test_product_form_rejects_oversized_image_over_4mb(self):
+        oversized = SimpleUploadedFile(
+            'huge.jpg',
+            b'x' * (4 * 1024 * 1024 + 1),
+            content_type='image/jpeg',
+        )
+        form = ProductForm({
+            'name': 'Huge Image Product',
+            'category': 'Accessories',
+            'quantity': '1',
+            'price': '100',
+        }, files={'image': oversized})
+        self.assertFalse(form.is_valid())
+        self.assertIn('image', form.errors)
+
     def test_create_product_without_image_and_update_without_replacement(self):
         self.client.force_login(self.admin)
         response = self.client.post(reverse('add_product'), {
