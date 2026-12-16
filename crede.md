@@ -12,9 +12,9 @@ ALLOWED_HOSTS=.vercel.app
 CSRF_TRUSTED_ORIGINS=https://system-dark-luxury.vercel.app
 
 # 2. Supabase PostgreSQL (Transaction Pooler :6543 — ?pgbouncer=true is stripped automatically)
-DATABASE_URL=postgresql://postgres.aawefyzqlyzbztjynmic:shedrack1212mosses@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true
+DATABASE_URL=postgresql://postgres.aawefyzqlyzbztjynmic:Shedy1212Mosses@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true
 # Connect to Postgres via the shared session-mode pooler (used for migrations)
-DIRECT_URL=postgresql://postgres.aawefyzqlyzbztjynmic:shedrack1212mosses@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
+DIRECT_URL=postgresql://postgres.aawefyzqlyzbztjynmic:Shedy1212Mosses@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
 DB_TRANSACTION_POOLER=True
 
 # 3. Supabase Storage (S3-Compatible keys from Supabase Project Settings -> Storage)

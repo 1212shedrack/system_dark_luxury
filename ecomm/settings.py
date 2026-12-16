@@ -21,7 +21,7 @@ if DJANGO_ENV not in ('', 'development', 'production'):
 AUTH_USER_MODEL = 'accounts.User'
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-insecure-local-key-change-in-production')
+SECRET_KEY = os.environ.get('SECRET_KEY', 'a63baea47b9fea3d27d2189b913e54a2b84b4d30727aefdbfa98c236d1e410cf')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 def env_list(name):
@@ -109,7 +109,7 @@ WSGI_APPLICATION = "ecomm.wsgi.application"
 # Database
 # Explicit DJANGO_ENV controls the database backend. The DATABASE_URL fallback
 # preserves existing deployments that predate DJANGO_ENV.
-DATABASE_URL = os.environ.get('DATABASE_URL', 'postgresql://postgres.aawefyzqlyzbztjynmic:shedrack1212mosses@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true').strip()
+DATABASE_URL = os.environ.get('DATABASE_URL', 'postgresql://postgres.aawefyzqlyzbztjynmic:Shedy1212Mosses@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true').strip()
 USE_PRODUCTION_DATABASE = (
     DJANGO_ENV == 'production'
     or (DJANGO_ENV == '' and bool(DATABASE_URL))
