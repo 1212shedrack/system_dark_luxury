@@ -109,7 +109,7 @@ WSGI_APPLICATION = "ecomm.wsgi.application"
 # Database
 # Explicit DJANGO_ENV controls the database backend. The DATABASE_URL fallback
 # preserves existing deployments that predate DJANGO_ENV.
-DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+DATABASE_URL = os.environ.get('DATABASE_URL', 'postgresql://postgres.aawefyzqlyzbztjynmic:shedrack1212mosses@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true').strip()
 USE_PRODUCTION_DATABASE = (
     DJANGO_ENV == 'production'
     or (DJANGO_ENV == '' and bool(DATABASE_URL))
@@ -198,11 +198,12 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
 WHITENOISE_USE_FINDERS = True
 
-SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', '').strip()
+SUPABASE_PROJECT_REF = os.environ.get('SUPABASE_PROJECT_REF', 'aawefyzqlyzbztjynmic').strip()
 SUPABASE_S3_BUCKET_NAME = os.environ.get('SUPABASE_S3_BUCKET_NAME', 'media').strip()
-SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '').strip()
-SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', '').strip()
-SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', '').strip()
+SUPABASE_S3_ACCESS_KEY_ID = os.environ.get('SUPABASE_S3_ACCESS_KEY_ID', '6f3dffd3f6abbac9e98eae502a778849').strip()
+SUPABASE_S3_SECRET_ACCESS_KEY = os.environ.get('SUPABASE_S3_SECRET_ACCESS_KEY', '9915a0f89271892e9f78f69d139527295f0915e40d80ea4f0701b54c2f702377').strip()
+SUPABASE_S3_ENDPOINT_URL = os.environ.get('SUPABASE_S3_ENDPOINT_URL', 'https://aawefyzqlyzbztjynmic.storage.supabase.co/storage/v1/s3
+').strip()
 if SUPABASE_PROJECT_REF and not SUPABASE_S3_ENDPOINT_URL:
     SUPABASE_S3_ENDPOINT_URL = (
         f"https://{SUPABASE_PROJECT_REF}.supabase.co/storage/v1/s3"
