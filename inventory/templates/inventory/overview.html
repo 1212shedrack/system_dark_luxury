@@ -97,10 +97,11 @@
         <tr>
           <th>Product</th>
           <th>Category</th>
-          <th class="hide-sm">Price</th>
+          <th class="hide-sm">Sell Price</th>
+          <th class="hide-sm">Avg Cost</th>
           <th>Quantity</th>
           <th>Status</th>
-          <th>Restock</th>
+          <th>Restock / Purchase</th>
         </tr>
       </thead>
       <tbody id="inv-tbody">
@@ -108,8 +109,15 @@
         <tr data-name="{{ product.name|lower }}" data-status="{{ product.stock_status }}">
           <td class="product-name">{{ product.name }}</td>
           <td class="text-muted">{{ product.category.name|default:"—" }}</td>
-          <td class="hide-sm text-muted">TZS {{ product.price|floatformat:0 }}</td>
-          <td class="qty-cell">{{ product.quantity }}</td>
+          <td class="hide-sm text-muted">TZS {{ product.price|floatformat:0 }} / {{ product.unit }}</td>
+          <td class="hide-sm text-muted">
+            {% if product.cost_price is not None %}
+              TZS {{ product.cost_price|floatformat:0 }} / {{ product.unit }}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td class="qty-cell">{{ product.display_quantity }} {{ product.unit }}</td>
           <td>
             {% if product.stock_status == 'out' %}
               <span class="badge badge-out">Out of stock</span>
@@ -124,7 +132,9 @@
                   class="restock-form" onsubmit="return validateRestock(this)">
               {% csrf_token %}
               <input type="number" name="quantity" class="restock-input"
-                     placeholder="qty" min="1">
+                     placeholder="qty" step="any" min="0.001">
+              <input type="number" name="total_cost" class="restock-input"
+                     placeholder="total cost" step="0.01" min="0" style="width:92px">
               <button type="submit" class="btn-restock">
                 <i class="fa fa-plus"></i>
                 <span class="hide-sm">Add</span>
@@ -134,7 +144,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6" class="empty-row">No products found.</td>
+          <td colspan="7" class="empty-row">No products found.</td>
         </tr>
         {% endfor %}
       </tbody>

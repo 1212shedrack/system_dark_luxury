@@ -92,7 +92,79 @@
 
       <hr class="form-divider">
 
-      <div class="form-section-label">Pricing &amp; Inventory</div>
+      <div class="form-section-label">Base Unit, Purchase Cost &amp; Primary Pricing</div>
+      <div class="field-grid">
+        <div class="field-group">
+          <label for="{{ form.unit.id_for_label }}">{{ form.unit.label }}</label>
+          {{ form.unit }}
+          {{ form.unit.errors }}
+        </div>
+
+        <div class="field-group">
+          <label for="{{ form.quantity.id_for_label }}">{{ form.quantity.label }} <span class="req">*</span></label>
+          {{ form.quantity }}
+          {{ form.quantity.errors }}
+        </div>
+      </div>
+
+      {% if form.purchase_quantity %}
+      <div class="purchase-box" style="margin-top: 1rem;">
+        <div class="purchase-box-head">
+          <span class="purchase-box-title">
+            <i class="fa-solid fa-boxes-packing"></i>
+            {% if is_edit %}
+              Record New Purchase Batch (Optional — adds to stock &amp; updates Weighted Avg Cost)
+            {% else %}
+              Purchase Cost &amp; Unit Conversion (Admin)
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="field-grid">
+          <div class="field-group">
+            <label for="{{ form.purchase_quantity.id_for_label }}">{{ form.purchase_quantity.label }}</label>
+            {{ form.purchase_quantity }}
+            {{ form.purchase_quantity.errors }}
+          </div>
+
+          <div class="field-group">
+            <label for="{{ form.purchase_unit.id_for_label }}">{{ form.purchase_unit.label }}</label>
+            {{ form.purchase_unit }}
+            <datalist id="purchase-unit-suggestions"></datalist>
+            {{ form.purchase_unit.errors }}
+          </div>
+
+          <div class="field-group">
+            <label for="{{ form.purchase_conversion_factor.id_for_label }}">{{ form.purchase_conversion_factor.label }}</label>
+            {{ form.purchase_conversion_factor }}
+            <span class="helptext">How many base units are in 1 purchase unit (e.g. 1 for 1:1, or 50 for a 50 kg sack).</span>
+            {{ form.purchase_conversion_factor.errors }}
+          </div>
+
+          <div class="field-group">
+            <label for="{{ form.total_purchase_cost.id_for_label }}">{{ form.total_purchase_cost.label }}</label>
+            {{ form.total_purchase_cost }}
+            {{ form.total_purchase_cost.errors }}
+          </div>
+        </div>
+
+        <div class="purchase-summary-strip">
+          <div class="ps-stat">
+            <span class="ps-label">Purchased Base Units</span>
+            <span class="ps-val" id="ps-base-units">0</span>
+          </div>
+          <div class="ps-stat">
+            <span class="ps-label">Buying Cost / Base Unit</span>
+            <span class="ps-val" id="ps-unit-cost">—</span>
+          </div>
+          <div class="ps-stat">
+            <span class="ps-label">Base Unit Margin</span>
+            <span class="ps-val" id="ps-base-margin">—</span>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
       <div class="field-grid">
         <div class="field-group">
           <label for="{{ form.price.id_for_label }}">{{ form.price.label }} <span class="req">*</span></label>
@@ -104,22 +176,10 @@
         <div class="field-group">
           <label for="{{ form.cost_price.id_for_label }}">{{ form.cost_price.label }}</label>
           {{ form.cost_price }}
-          <span class="helptext">Visible only to administrators.</span>
+          <span class="helptext">Auto-filled from purchase cost (or weighted avg cost). Admin only.</span>
           {{ form.cost_price.errors }}
         </div>
         {% endif %}
-
-        <div class="field-group">
-          <label for="{{ form.quantity.id_for_label }}">{{ form.quantity.label }} <span class="req">*</span></label>
-          {{ form.quantity }}
-          {{ form.quantity.errors }}
-        </div>
-
-        <div class="field-group">
-          <label for="{{ form.unit.id_for_label }}">{{ form.unit.label }}</label>
-          {{ form.unit }}
-          {{ form.unit.errors }}
-        </div>
       </div>
 
       <div class="checkbox-stack">
@@ -134,6 +194,47 @@
           <span>{{ form.is_active.label }}</span>
         </label>
         {{ form.is_active.errors }}
+      </div>
+
+      <hr class="form-divider">
+
+      <div class="unit-pricing-head">
+        <div>
+          <div class="form-section-label" style="margin-bottom:.2rem;">Selling Units &amp; Automatic Pricing</div>
+          <span class="helptext">Prices auto-calculate from the Base Selling Price. Non-overridden units update automatically whenever the base price changes.</span>
+        </div>
+        <div class="unit-pricing-actions">
+          <button type="button" class="btn-unit-tool" id="btn-load-presets">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Load Preset Units
+          </button>
+          <button type="button" class="btn-unit-tool gold" id="btn-add-selling-unit">
+            <i class="fa-solid fa-plus"></i> Add Unit
+          </button>
+        </div>
+      </div>
+
+      {{ form.selling_units_json }}
+      {{ form.selling_units_json.errors }}
+
+      <div class="unit-table-wrap">
+        <table class="unit-table">
+          <thead>
+            <tr>
+              <th>Selling Unit</th>
+              <th>Factor (to base)</th>
+              {% if is_admin %}<th>Buying Cost</th>{% endif %}
+              <th>Auto Price</th>
+              <th>Selling Price (TZS)</th>
+              {% if is_admin %}<th>Expected Profit</th>{% endif %}
+              <th>Active</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="selling-units-tbody"></tbody>
+        </table>
+        <div class="unit-empty-msg" id="selling-units-empty" style="display:none;">
+          No custom selling units configured yet. Click "Load Preset Units" or "Add Unit" to configure multi-unit pricing.
+        </div>
       </div>
 
       <hr class="form-divider">
@@ -315,6 +416,14 @@
 })();
 </script>
 
+<div id="unit-pricing-config"
+     data-is-admin="{% if is_admin %}true{% else %}false{% endif %}"
+     data-is-edit="{% if is_edit %}true{% else %}false{% endif %}"
+     style="display:none;"></div>
+{{ selling_unit_presets|json_script:"selling-unit-presets-data" }}
+{{ purchase_unit_suggestions|json_script:"purchase-unit-suggestions-data" }}
+{{ existing_selling_units|json_script:"existing-selling-units-data" }}
+<script src="{% static 'products/js/unit_pricing.js' %}"></script>
 {% include 'accounts/includes/bottom_navigation.html' %}
 </body>
 </html>

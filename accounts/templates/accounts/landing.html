@@ -1,0 +1,314 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ shop.shop_name|default:"ShopOS" }} — Curated Retail &amp; Commerce</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="{% static 'accounts/css/landing.css' %}">
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="site-header">
+    <div class="nav-shell">
+      <a href="{% url 'home' %}" class="brand-lockup">
+        {% if shop.logo %}
+          <img src="{{ shop.logo.url }}"
+               alt="{{ shop.shop_name|default:'ShopOS' }}"
+               class="brand-logo"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+          <span class="brand-emblem" style="display:none;"><i class="fa-regular fa-gem"></i></span>
+        {% else %}
+          <span class="brand-emblem"><i class="fa-regular fa-gem"></i></span>
+        {% endif %}
+        <span class="brand-title">{{ shop.shop_name|default:"ShopOS" }}</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#featured">Collection</a>
+        <a href="#categories">Categories</a>
+        <a href="#experience">Why Us</a>
+        <a href="{% url 'product_list' %}">All Products</a>
+        <a href="{% url 'cart:cart_detail' %}" class="nav-cart">
+          <i class="fa-solid fa-cart-shopping"></i>
+          <span>Cart</span>
+          <span class="nav-badge">{{ cart_total|default:0 }}</span>
+        </a>
+      </nav>
+
+      <div class="nav-actions">
+        {% if request.user.is_authenticated and dashboard_url %}
+          <a href="{% url dashboard_url %}" class="btn-outline-gold">
+            <i class="fa-solid fa-gauge"></i> Dashboard
+          </a>
+        {% else %}
+          <a href="{% url 'login' %}" class="btn-ghost">Sign In</a>
+          <a href="{% url 'register' %}" class="btn-solid-gold">Register</a>
+        {% endif %}
+        <button type="button" class="mobile-menu-btn" id="mobileMenuToggle" aria-label="Toggle Menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobileDrawer">
+      <a href="#featured">Collection</a>
+      <a href="#categories">Categories</a>
+      <a href="{% url 'product_list' %}">Browse Catalog</a>
+      <a href="{% url 'cart:cart_detail' %}">Cart ({{ cart_total|default:0 }})</a>
+      {% if request.user.is_authenticated and dashboard_url %}
+        <a href="{% url dashboard_url %}" class="drawer-gold">Go to Dashboard</a>
+      {% else %}
+        <a href="{% url 'login' %}">Sign In</a>
+        <a href="{% url 'register' %}" class="drawer-gold">Create Account</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="section-shell hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">
+          <i class="fa-solid fa-sparkles"></i>
+          {{ shop.shop_name|default:"ShopOS" }} Storefront
+        </span>
+        <h1>Refined Commerce, Effortless Craft.</h1>
+        <p class="hero-lead">
+          Discover curated essentials, transparent {{ shop.currency|default:"TZS" }} pricing, real-time stock availability, and seamless ordering — backed by unified POS and inventory management.
+        </p>
+
+        <div class="hero-cta">
+          <a href="{% url 'product_list' %}" class="btn-solid-gold btn-lg">
+            <i class="fa-solid fa-bag-shopping"></i>
+            Explore Catalog
+          </a>
+          {% if request.user.is_authenticated and dashboard_url %}
+            <a href="{% url dashboard_url %}" class="btn-outline-gold btn-lg">
+              Open Dashboard
+            </a>
+          {% else %}
+            <a href="{% url 'login' %}" class="btn-outline-gold btn-lg">
+              Sign In
+            </a>
+          {% endif %}
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat-item">
+            <span class="stat-num">{{ total_active_products }}</span>
+            <span class="stat-label">Active Products</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <span class="stat-num">{{ total_categories }}</span>
+            <span class="stat-label">Collections</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <span class="stat-num">{{ shop.currency|default:"TZS" }}</span>
+            <span class="stat-label">Instant Checkout</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-showcase">
+        <div class="showcase-card">
+          <div class="showcase-top">
+            <span class="showcase-tag">Featured Selection</span>
+            <a href="{% url 'product_list' %}" class="showcase-link">View All &rarr;</a>
+          </div>
+          {% if featured_products %}
+            {% with lead=featured_products.0 %}
+            <a href="{% url 'product_detail' lead.id %}" class="showcase-feature">
+              {% if lead.image %}
+                <img src="{{ lead.image.url }}"
+                     alt="{{ lead.name }}"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div class="showcase-fallback" style="display:none;">
+                  <i class="fa-regular fa-gem"></i>
+                </div>
+              {% else %}
+                <div class="showcase-fallback">
+                  <i class="fa-regular fa-gem"></i>
+                </div>
+              {% endif %}
+              <div class="showcase-meta">
+                <span class="showcase-cat">{{ lead.category.name|default:"Signature" }}</span>
+                <h3>{{ lead.name }}</h3>
+                <p class="showcase-price">{{ shop.currency|default:"TZS" }} {{ lead.price|floatformat:0 }}</p>
+              </div>
+            </a>
+            {% endwith %}
+          {% else %}
+            <div class="showcase-empty">
+              <i class="fa-regular fa-gem"></i>
+              <p>Curated items added in Product Management appear here automatically.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Categories Strip -->
+  {% if categories %}
+  <section class="categories-band" id="categories">
+    <div class="section-shell">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Browse By</span>
+          <h2>Curated Categories</h2>
+        </div>
+        <a href="{% url 'product_list' %}" class="section-more">Full Catalog &rarr;</a>
+      </div>
+      <div class="category-grid">
+        {% for cat in categories %}
+        <a href="{% url 'product_list' %}?category={{ cat.id }}" class="category-tile">
+          <span class="cat-name">{{ cat.name }}</span>
+          <span class="cat-count">{{ cat.product_count }} item{{ cat.product_count|pluralize }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Featured Products -->
+  <section class="featured-band" id="featured">
+    <div class="section-shell">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">In Stock Now</span>
+          <h2>Featured Products</h2>
+        </div>
+        <a href="{% url 'product_list' %}" class="section-more">See All Products &rarr;</a>
+      </div>
+
+      {% if featured_products %}
+      <div class="product-grid">
+        {% for product in featured_products %}
+        <article class="product-card">
+          <a href="{% url 'product_detail' product.id %}" class="product-thumb-link">
+            {% if product.image %}
+              <img src="{{ product.image.url }}"
+                   alt="{{ product.name }}"
+                   onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <div class="product-thumb-fallback" style="display:none;">
+                <i class="fa-regular fa-gem"></i>
+                <span>Image Unavailable</span>
+              </div>
+            {% else %}
+              <div class="product-thumb-fallback">
+                <i class="fa-regular fa-gem"></i>
+                <span>No Image</span>
+              </div>
+            {% endif %}
+          </a>
+
+          <div class="product-body">
+            <span class="product-cat">{{ product.category.name|default:"Collection" }}</span>
+            <h3>
+              <a href="{% url 'product_detail' product.id %}">{{ product.name }}</a>
+            </h3>
+            <p class="product-price">{{ shop.currency|default:"TZS" }} {{ product.price|floatformat:0 }}</p>
+            <div class="product-actions">
+              <a href="{% url 'product_detail' product.id %}" class="btn-card-view">Details</a>
+              {% if product.quantity > 0 %}
+                <a href="{% url 'cart:cart_add' product.id %}" class="btn-card-cart">
+                  <i class="fa-solid fa-cart-plus"></i> Add
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-catalog">
+        <p>No active products are listed yet. Sign in as admin to add your first products.</p>
+        <a href="{% url 'login' %}" class="btn-outline-gold">Admin Sign In</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Store Experience & Customization Highlight -->
+  <section class="pillars-band" id="experience">
+    <div class="section-shell">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Unified Platform</span>
+          <h2>Built for Seamless Shopping &amp; Operations</h2>
+        </div>
+        {% if request.user.is_authenticated and request.user.role == 'admin' or request.user.is_superuser %}
+          <a href="{% url 'shop_settings' %}" class="section-more">
+            <i class="fa-solid fa-sliders"></i> Customize Store Info
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="pillars-grid">
+        <div class="pillar-card">
+          <div class="pillar-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+          <h3>Live Stock Accuracy</h3>
+          <p>Every online item reflects real-time warehouse availability synchronized with in-store POS sales.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-icon"><i class="fa-solid fa-shield-halved"></i></div>
+          <h3>Role-Based Access</h3>
+          <p>Single smart login automatically routes administrators, cashiers, and customers to their dedicated workspace.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-icon"><i class="fa-solid fa-receipt"></i></div>
+          <h3>Fast Ordering &amp; POS</h3>
+          <p>Place orders cleanly from your cart, track statuses in real time, and issue instant receipts at checkout.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="section-shell footer-grid">
+      <div>
+        <div class="footer-brand">{{ shop.shop_name|default:"ShopOS" }}</div>
+        <p class="footer-note">{{ shop.receipt_footer|default:"Thank you for shopping with us." }}</p>
+      </div>
+      <div class="footer-col">
+        <h4>Navigation</h4>
+        <a href="{% url 'product_list' %}">Shop Catalog</a>
+        <a href="{% url 'cart:cart_detail' %}">Shopping Cart</a>
+        <a href="{% url 'login' %}">Sign In</a>
+        <a href="{% url 'register' %}">Create Account</a>
+      </div>
+      <div class="footer-col">
+        <h4>Store Contact</h4>
+        {% if shop.shop_phone %}<span><i class="fa-solid fa-phone"></i> {{ shop.shop_phone }}</span>{% endif %}
+        {% if shop.shop_address %}<span><i class="fa-solid fa-location-dot"></i> {{ shop.shop_address }}</span>{% endif %}
+        <span><i class="fa-solid fa-coins"></i> Currency: {{ shop.currency|default:"TZS" }}</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('mobileMenuToggle');
+      const drawer = document.getElementById('mobileDrawer');
+      if (!btn || !drawer) return;
+      btn.addEventListener('click', function () {
+        drawer.classList.toggle('open');
+      });
+      drawer.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          drawer.classList.remove('open');
+        });
+      });
+    })();
+  </script>
+
+</body>
+</html>

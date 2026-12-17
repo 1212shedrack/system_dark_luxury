@@ -321,3 +321,60 @@ body {
     justify-content: center;
   }
 }
+
+.detail-units-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: .9rem;
+}
+
+.detail-units-box h3 {
+  font-size: .74rem;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--accent);
+  margin-bottom: .65rem;
+}
+
+.detail-units-wrap {
+  overflow-x: auto;
+}
+
+.detail-units-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .83rem;
+}
+
+.detail-units-table th {
+  text-align: left;
+  padding: .45rem .55rem;
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-units-table td {
+  padding: .48rem .55rem;
+  border-bottom: 1px solid #222226;
+  color: var(--text);
+}
+
+.detail-units-table tr:last-child td { border-bottom: none; }
+
+.unit-tag-override {
+  display: inline-block;
+  font-size: .65rem;
+  padding: .1rem .4rem;
+  border-radius: 99px;
+  background: #2b210b;
+  border: 1px solid #8c6a1f;
+  color: var(--accent);
+  margin-left: .35rem;
+}
+
+.unit-profit-pos { color: #67d39c; font-weight: 600; }
+.unit-profit-neg { color: #eb8484; font-weight: 600; }

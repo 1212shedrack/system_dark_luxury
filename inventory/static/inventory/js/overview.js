@@ -29,9 +29,9 @@ statusFilter.addEventListener('change', filterTable);
 
 /* Restock validation */
 function validateRestock(form) {
-  const qty = parseInt(form.querySelector('.restock-input').value);
-  if (!qty || qty < 1) {
-    alert('Please enter a quantity of at least 1.');
+  const qty = parseFloat(form.querySelector('.restock-input').value);
+  if (!qty || qty <= 0) {
+    alert('Please enter a quantity greater than 0.');
     return false;
   }
   return true;

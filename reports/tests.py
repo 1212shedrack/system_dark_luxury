@@ -90,3 +90,42 @@ class ReportsPhase0Tests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['Content-Type'], 'text/csv')
         self.assertIn(self.sale.sale_number, resp.content.decode('utf-8'))
+
+    def test_reports_aggregate_base_units_and_gross_profit(self):
+        from products.models import ProductUnit
+
+        sugar = Product.objects.create(
+            name='Sugar Report',
+            category=self.category,
+            quantity=Decimal('50.000'),
+            unit='kg',
+            allow_decimal=True,
+            price=Decimal('3500.00'),
+            cost_price=Decimal('3000.0000'),
+        )
+        u_250 = ProductUnit.objects.create(
+            product=sugar, name='250 g', conversion_factor=Decimal('0.25')
+        )
+        self.client.force_login(self.cashier)
+        import json
+        self.client.post(
+            reverse('pos:process'),
+            data=json.dumps({
+                'items': [{
+                    'product_id': sugar.id,
+                    'quantity': 2,
+                    'selling_unit_id': u_250.id,
+                }],
+                'payment_method': 'cash',
+                'amount_paid': 2000,
+            }),
+            content_type='application/json',
+        )
+
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse('reports:overview') + '?period=today')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Decimal(resp.context['pos_cost']), Decimal('1500.00'))
+        self.assertEqual(Decimal(resp.context['pos_gross_profit']), Decimal('250.00'))
+        top = {row['product__name']: row for row in resp.context['top_products']}
+        self.assertEqual(top['Sugar Report']['total_qty'], Decimal('0.500'))

@@ -176,9 +176,12 @@
             </div>
           </td>
           <td>
-            <div class="price-cell">TZS {{ product.price|floatformat:0 }}</div>
+            <div class="price-cell">TZS {{ product.price|floatformat:0 }} / {{ product.unit }}</div>
             {% if product.cost_price is not None %}
-              <div class="cost-sub">Cost: TZS {{ product.cost_price|floatformat:0 }}</div>
+              <div class="cost-sub">Cost: TZS {{ product.cost_price|floatformat:0 }} / {{ product.unit }}</div>
+            {% endif %}
+            {% if product.selling_units.all %}
+              <div class="cost-sub">{{ product.selling_units.all|length }} selling unit{{ product.selling_units.all|length|pluralize }}</div>
             {% endif %}
           </td>
           <td>
@@ -260,7 +263,7 @@
       <div class="m-card-metrics">
         <div>
           <span class="metric-label">Selling Price</span>
-          <span class="m-price">TZS {{ product.price|floatformat:0 }}</span>
+          <span class="m-price">TZS {{ product.price|floatformat:0 }} / {{ product.unit }}</span>
           {% if product.cost_price is not None %}
             <span class="cost-sub">Cost: TZS {{ product.cost_price|floatformat:0 }}</span>
           {% endif %}

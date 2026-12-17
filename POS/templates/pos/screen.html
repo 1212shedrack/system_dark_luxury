@@ -62,7 +62,7 @@
            data-name="{{ product.name }}"
            data-price="{{ product.price }}"
            data-quantity="{{ product.quantity }}"
-           onclick="addToCart({{ product.id }}, '{{ product.name|escapejs }}', {{ product.price }}, {{ product.quantity }})">
+           onclick="selectProduct({{ product.id }})">
         <div class="tile-img">
           {% if product.image %}
             <img src="{{ product.image.url }}" alt="{{ product.name }}">
@@ -72,10 +72,15 @@
         </div>
         <div class="tile-info">
           <span class="tile-name">{{ product.name }}</span>
-          <span class="tile-price">TZS {{ product.price|floatformat:0 }}</span>
+          <span class="tile-price">TZS {{ product.price|floatformat:0 }} / {{ product.unit }}</span>
           <span class="tile-qty {% if product.quantity <= 5 %}low{% endif %}">
-            {{ product.quantity }} left
+            {{ product.display_quantity }} {{ product.unit }} left
           </span>
+          {% with units_cnt=product.get_active_selling_units|length %}
+            {% if units_cnt > 1 %}
+              <span class="tile-units-badge">{{ units_cnt }} units</span>
+            {% endif %}
+          {% endwith %}
         </div>
       </div>
       {% empty %}
@@ -162,6 +167,51 @@
   </div>
 </div>
 
+<!-- Unit Picker Modal -->
+<div class="unit-modal-backdrop" id="unit-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="unit-modal-title">
+  <div class="unit-modal-card">
+    <div class="unit-modal-head">
+      <div>
+        <div class="unit-modal-kicker">Select Selling Unit</div>
+        <h3 class="unit-modal-title" id="unit-modal-title">Product</h3>
+      </div>
+      <button type="button" class="unit-modal-close" onclick="closeUnitModal()" aria-label="Close">
+        <i class="fa fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="unit-modal-stock" id="unit-modal-stock">Available: 0</div>
+    <div class="unit-modal-options" id="unit-modal-options"></div>
+
+    <div class="unit-modal-qty-row">
+      <label for="unit-modal-qty">Quantity</label>
+      <div class="unit-modal-qty-ctrl">
+        <button type="button" class="ci-qty-btn" onclick="stepModalQty(-1)">−</button>
+        <input type="number" id="unit-modal-qty" value="1" min="0.001" step="any" oninput="updateModalSummary()">
+        <button type="button" class="ci-qty-btn" onclick="stepModalQty(1)">+</button>
+      </div>
+    </div>
+
+    <div class="unit-modal-summary">
+      <div>
+        <span>Line Total</span>
+        <strong id="unit-modal-total">TZS 0</strong>
+      </div>
+      <div>
+        <span>Stock Deduction</span>
+        <strong id="unit-modal-deduct">0</strong>
+      </div>
+    </div>
+
+    <div class="unit-modal-actions">
+      <button type="button" class="btn-void" onclick="closeUnitModal()">Cancel</button>
+      <button type="button" class="btn-charge" style="margin:0;flex:1" onclick="confirmUnitSelection()">
+        <i class="fa fa-cart-plus"></i> Add to Sale
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- Overlay -->
 <div class="overlay" id="overlay" style="display:none">
   <div class="overlay-card">
@@ -170,13 +220,14 @@
   </div>
 </div>
 
+{{ pos_products_map|json_script:"pos-products-data" }}
 <script>
   const CSRF             = '{{ csrf_token }}';
   const PROCESS_URL      = '{% url "pos:process" %}';
   const RECEIPT_BASE_URL = '{% url "pos:receipt" 0 %}'.replace('/0/', '/');
   const SEARCH_URL       = '{% url "pos:api_search" %}';
 </script>
-<script src="{% static 'pos/js/pos.js' %}?v=2"></script>
+<script src="{% static 'pos/js/pos.js' %}?v=3"></script>
 {% include 'accounts/includes/bottom_navigation.html' %}
 </body>
 </html>

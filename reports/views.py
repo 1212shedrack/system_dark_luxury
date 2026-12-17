@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.shortcuts import render
 from django.http import HttpResponse
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from accounts.decorators import admin_required
 from accounts.models import ShopSettings
@@ -70,6 +71,8 @@ def report_overview(request):
         status=Sale.STATUS_COMPLETED
     )
     pos_revenue = pos_sales.aggregate(t=Sum('total_amount'))['t'] or 0
+    pos_cost = pos_sales.aggregate(t=Sum('total_cost'))['t'] or 0
+    pos_gross_profit = pos_sales.aggregate(t=Sum('gross_profit'))['t'] or 0
     pos_count = pos_sales.count()
     pos_refunds = Sale.objects.filter(
         created_at__date__gte=date_from,
@@ -112,8 +115,9 @@ def report_overview(request):
         sale__created_at__date__lte=date_to,
         sale__status=Sale.STATUS_COMPLETED
     ).values('product__name').annotate(
-        total_qty=Sum('quantity'),
+        total_qty=Sum(Coalesce('base_quantity', 'quantity')),
         total_revenue=Sum(SALE_LINE_TOTAL),
+        total_profit=Sum('gross_profit'),
     ).order_by('-total_qty')[:8]
 
     top_names = [p['product__name'] for p in top_products]
@@ -150,7 +154,7 @@ def report_overview(request):
         sale__created_at__date__lte=date_to,
         sale__status=Sale.STATUS_COMPLETED
     ).values('product__category__name').annotate(
-        total=Sum('quantity')
+        total=Sum(Coalesce('base_quantity', 'quantity'))
     ).order_by('-total')[:6]
 
     cat_labels = [c['product__category__name'] or 'Uncategorised'
@@ -183,6 +187,8 @@ def report_overview(request):
         'date_to':          date_to,
         # pos stats
         'pos_revenue':      pos_revenue,
+        'pos_cost':         pos_cost,
+        'pos_gross_profit': pos_gross_profit,
         'pos_count':        pos_count,
         'pos_refunds':      pos_refunds,
         # order stats

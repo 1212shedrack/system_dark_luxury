@@ -76,8 +76,11 @@
       <tbody>
         {% for item in sale.items.all %}
         <tr>
-          <td class="col-name">{{ item.product.name }}</td>
-          <td class="col-qty">{{ item.quantity }}</td>
+          <td class="col-name">
+            {{ item.product.name }}
+            {% if item.display_unit %}<small>({{ item.display_unit }})</small>{% endif %}
+          </td>
+          <td class="col-qty">{{ item.display_quantity }}</td>
           <td class="col-price">{{ item.unit_price|floatformat:0 }}</td>
           <td class="col-sub">{{ item.subtotal|floatformat:0 }}</td>
         </tr>

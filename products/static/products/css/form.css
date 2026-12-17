@@ -25,7 +25,7 @@ body {
 }
 
 .wrapper {
-  max-width: 720px;
+  max-width: 920px;
   margin: 0 auto;
 }
 
@@ -386,5 +386,229 @@ h2::after {
   }
   .btn-cancel, .btn-save {
     width: 100%;
+  }
+}
+
+/* ── Purchase Cost & Automatic Unit Pricing ── */
+.purchase-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.purchase-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-bottom: .85rem;
+}
+
+.purchase-box-title {
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.purchase-box-title i { color: var(--accent); }
+
+.purchase-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: .95rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--border);
+}
+
+.ps-stat {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .6rem .8rem;
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+
+.ps-label {
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--muted);
+}
+
+.ps-val {
+  font-size: .92rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.ps-val.profit-pos { color: #67d39c; }
+.ps-val.profit-neg { color: var(--danger); }
+
+.unit-pricing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-bottom: .75rem;
+}
+
+.unit-pricing-actions {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.btn-unit-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .45rem .8rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition);
+}
+.btn-unit-tool:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.btn-unit-tool.gold {
+  border-color: var(--accent-dim);
+  color: var(--accent);
+}
+
+.unit-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+  background: var(--bg);
+}
+
+.unit-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 660px;
+  font-size: .84rem;
+}
+
+.unit-table th {
+  text-align: left;
+  padding: .65rem .7rem;
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+
+.unit-table td {
+  padding: .55rem .7rem;
+  border-bottom: 1px solid #1b1b1e;
+  vertical-align: middle;
+}
+
+.unit-table tr:last-child td { border-bottom: none; }
+
+.unit-table input[type="text"],
+.unit-table input[type="number"] {
+  padding: .45rem .55rem;
+  font-size: .84rem;
+  border-radius: 6px;
+}
+
+.unit-price-cell {
+  display: flex;
+  flex-direction: column;
+  gap: .28rem;
+}
+
+.unit-price-row {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.override-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-size: .65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  padding: .14rem .45rem;
+  border-radius: 99px;
+  background: #2b210b;
+  border: 1px solid #8c6a1f;
+  color: var(--accent);
+}
+
+.auto-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: .65rem;
+  padding: .14rem .45rem;
+  border-radius: 99px;
+  background: #141c17;
+  border: 1px solid #264835;
+  color: #67d39c;
+}
+
+.btn-unit-reset,
+.btn-unit-del {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  padding: .32rem .5rem;
+  font-size: .74rem;
+  cursor: pointer;
+  transition: color var(--transition), border-color var(--transition);
+}
+
+.btn-unit-reset:hover { color: var(--accent); border-color: var(--accent); }
+.btn-unit-del:hover { color: var(--danger); border-color: var(--danger); }
+
+.unit-cost-val {
+  color: var(--muted);
+  font-size: .82rem;
+  white-space: nowrap;
+}
+
+.unit-profit-val {
+  font-weight: 600;
+  font-size: .84rem;
+  white-space: nowrap;
+}
+.unit-profit-val.pos { color: #67d39c; }
+.unit-profit-val.neg { color: var(--danger); }
+
+.unit-empty-msg {
+  padding: 1.25rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+@media (max-width: 680px) {
+  .purchase-summary-strip {
+    grid-template-columns: 1fr;
   }
 }

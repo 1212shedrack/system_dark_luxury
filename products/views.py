@@ -1,4 +1,5 @@
 import csv
+import json
 import logging
 from django.contrib import messages
 from django.core.exceptions import SuspiciousFileOperation
@@ -14,6 +15,11 @@ from accounts.decorators import admin_required, cashier_or_admin_required
 from accounts.models import ShopSettings
 from .forms import ProductForm
 from .models import Category, Product
+from .units import (
+    PURCHASE_UNIT_SUGGESTIONS,
+    SELLING_UNIT_PRESETS,
+    format_decimal_clean,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +37,7 @@ def _filter_products_queryset(request, base_qs, low_threshold, allow_status_filt
     status_filter = request.GET.get('status', '').strip() if allow_status_filter else ''
     sort = request.GET.get('sort', '').strip()
 
-    qs = base_qs.select_related('category')
+    qs = base_qs.select_related('category').prefetch_related('selling_units')
 
     if q:
         search_q = (
@@ -143,8 +149,15 @@ def product_detail(request, pk):
     if is_admin and product.cost_price is not None:
         profit_margin = product.price - product.cost_price
 
+    selling_units = (
+        product.selling_units.all()
+        if is_admin
+        else product.selling_units.filter(is_active=True)
+    )
+
     return render(request, 'products/product_detail.html', {
         'product': product,
+        'selling_units': selling_units,
         'show_cost_price': is_admin,
         'is_admin': is_admin,
         'profit_margin': profit_margin,
@@ -238,6 +251,37 @@ def export_products_csv(request):
     return response
 
 
+def _serialize_product_units(product):
+    if not product or not product.pk:
+        return []
+    return [
+        {
+            'id': u.id,
+            'name': u.name,
+            'conversion_factor': format_decimal_clean(u.conversion_factor),
+            'selling_price': str(u.selling_price),
+            'calculated_selling_price': str(u.calculated_selling_price),
+            'is_price_overridden': u.is_price_overridden,
+            'is_active': u.is_active,
+            'is_default': u.is_default,
+        }
+        for u in product.selling_units.all()
+    ]
+
+
+def _resolve_form_units(request, product=None):
+    if request.method == 'POST':
+        raw = (request.POST.get('selling_units_json') or '').strip()
+        if raw:
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list):
+                    return parsed
+            except (TypeError, ValueError):
+                pass
+    return _serialize_product_units(product)
+
+
 # CREATE
 @cashier_or_admin_required
 def add_product(request):
@@ -247,6 +291,7 @@ def add_product(request):
         request.POST or None,
         request.FILES or None,
         include_cost_price=is_admin,
+        user=request.user,
     )
 
     if form.is_valid():
@@ -278,6 +323,9 @@ def add_product(request):
         'is_admin': is_admin,
         'categories': Category.objects.order_by('name'),
         'next_target': next_target,
+        'selling_unit_presets': SELLING_UNIT_PRESETS,
+        'purchase_unit_suggestions': PURCHASE_UNIT_SUGGESTIONS,
+        'existing_selling_units': _resolve_form_units(request),
     })
 
 
@@ -290,6 +338,7 @@ def update_product(request, pk):
         request.FILES or None,
         instance=product,
         include_cost_price=True,
+        user=request.user,
     )
 
     if form.is_valid():
@@ -320,6 +369,9 @@ def update_product(request, pk):
         'is_admin': True,
         'categories': Category.objects.order_by('name'),
         'next_target': 'manage',
+        'selling_unit_presets': SELLING_UNIT_PRESETS,
+        'purchase_unit_suggestions': PURCHASE_UNIT_SUGGESTIONS,
+        'existing_selling_units': _resolve_form_units(request, product),
     })
 
 

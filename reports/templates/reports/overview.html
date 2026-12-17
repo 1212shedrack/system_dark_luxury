@@ -115,10 +115,12 @@
     <div class="rep-stat purple">
       <div class="rep-stat-icon"><i class="fa fa-money-bill"></i></div>
       <div class="rep-stat-body">
-        <div class="rep-stat-label">Cash collected</div>
-        <div class="rep-stat-val">TZS {{ cash_rev|floatformat:0 }}</div>
+        <div class="rep-stat-label">POS Gross Profit</div>
+        <div class="rep-stat-val">TZS {{ pos_gross_profit|floatformat:0 }}</div>
         <div class="rep-stat-sub">
-          Mobile: TZS {{ mobile_rev|floatformat:0 }}
+          COGS: TZS {{ pos_cost|floatformat:0 }}
+          &nbsp;·&nbsp;
+          Cash: TZS {{ cash_rev|floatformat:0 }}
         </div>
       </div>
     </div>

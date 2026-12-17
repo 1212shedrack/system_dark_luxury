@@ -22,21 +22,25 @@ def handle_sale_stock(sender, instance, created, **kwargs):
         ).exists()
 
         if not already_refunded:
-            for item in instance.items.all():
-                product = item.product
-                qty_before = product.quantity
-                product.quantity += item.quantity
-                product.save(update_fields=['quantity'])
+            with transaction.atomic():
+                for item in instance.items.select_related('product').all():
+                    product = Product.objects.select_for_update().get(pk=item.product_id)
+                    restore_qty = item.effective_base_quantity
+                    qty_before = product.quantity
+                    product.quantity += restore_qty
+                    product.save(update_fields=['quantity'])
 
-                StockMovement.objects.create(
-                    product=product,
-                    movement_type='refund',
-                    quantity=+item.quantity,
-                    quantity_before=qty_before,
-                    quantity_after=product.quantity,
-                    reference=instance.sale_number,
-                    created_by=instance.cashier,
-                )
+                    StockMovement.objects.create(
+                        product=product,
+                        movement_type='refund',
+                        quantity=+restore_qty,
+                        quantity_before=qty_before,
+                        quantity_after=product.quantity,
+                        unit_cost=item.base_unit_cost,
+                        total_cost=item.total_cost,
+                        reference=instance.sale_number,
+                        created_by=instance.cashier,
+                    )
 
 
 @receiver(post_save, sender=Order)

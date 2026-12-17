@@ -15,10 +15,10 @@ from .form import CustomerRegisterForm
 from .backends import EmailBackend, StaffNumberBackend, UsernameBackend
 from .models import ShopSettings
 from django.utils import timezone
-from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
 from POS.models import Sale, SaleItem
 from orders.models import Order
-from products.models import Product
+from products.models import Category, Product
 from django.contrib import messages
 from django.core.paginator import Paginator
 
@@ -29,6 +29,50 @@ ORDER_LINE_TOTAL = ExpressionWrapper(
     F('order_items__price') * F('order_items__quantity'),
     output_field=DecimalField(max_digits=14, decimal_places=2),
 )
+
+
+# PUBLIC LANDING PAGE
+
+
+def landing_page(request):
+    shop = ShopSettings.get()
+    featured_products = list(
+        Product.objects.select_related('category')
+        .filter(is_active=True, quantity__gt=0)
+        .order_by('-created_at', 'id')[:6]
+    )
+    if not featured_products:
+        featured_products = list(
+            Product.objects.select_related('category')
+            .filter(is_active=True)
+            .order_by('-created_at', 'id')[:6]
+        )
+
+    categories = (
+        Category.objects.annotate(
+            product_count=Count('product', filter=Q(product__is_active=True))
+        )
+        .filter(product_count__gt=0)
+        .order_by('-product_count', 'name')[:6]
+    )
+
+    dashboard_url = None
+    if request.user.is_authenticated:
+        if request.user.is_superuser or getattr(request.user, 'role', '') == 'admin':
+            dashboard_url = 'admin_dashboard'
+        elif getattr(request.user, 'role', '') == 'cashier':
+            dashboard_url = 'cashier_dashboard'
+        else:
+            dashboard_url = 'customer_dashboard'
+
+    return render(request, 'accounts/landing.html', {
+        'shop': shop,
+        'featured_products': featured_products,
+        'categories': categories,
+        'total_active_products': Product.objects.filter(is_active=True).count(),
+        'total_categories': Category.objects.count(),
+        'dashboard_url': dashboard_url,
+    })
 
 
 # SMART SINGLE LOGIN

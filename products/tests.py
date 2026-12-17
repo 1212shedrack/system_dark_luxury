@@ -414,3 +414,249 @@ class ProductsPhase0Tests(TestCase):
 
                 # Clean up file before TemporaryDirectory exits on Windows
                 created.image.delete(save=False)
+
+
+class ProductUnitPricingTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='admin_units',
+            email='admin_units@example.com',
+            password='Password123!',
+            role='admin',
+        )
+        self.cashier = User.objects.create_user(
+            username='cashier_units',
+            email='cashier_units@example.com',
+            password='Password123!',
+            role='cashier',
+            staff_number='9001',
+        )
+
+    def test_sugar_purchase_and_automatic_unit_pricing_matrix(self):
+        import json
+        from inventory.models import StockMovement, StockPurchase
+
+        self.client.force_login(self.admin)
+        units_payload = [
+            {'name': '1 kg', 'conversion_factor': '1', 'is_active': True, 'is_default': True},
+            {'name': '750 g', 'conversion_factor': '0.75', 'is_active': True},
+            {'name': '500 g', 'conversion_factor': '0.5', 'is_active': True},
+            {'name': '250 g', 'conversion_factor': '0.25', 'is_active': True},
+            {'name': '100 g', 'conversion_factor': '0.1', 'is_active': True},
+        ]
+        resp = self.client.post(
+            reverse('add_product') + '?next=manage',
+            {
+                'name': 'Sugar',
+                'category': 'Groceries',
+                'unit': 'kg',
+                'allow_decimal': 'on',
+                'purchase_quantity': '50',
+                'purchase_unit': 'Sack',
+                'purchase_conversion_factor': '1',
+                'total_purchase_cost': '150000',
+                'price': '3500',
+                'status_fields_present': '1',
+                'is_active': 'on',
+                'selling_units_json': json.dumps(units_payload),
+            },
+        )
+        self.assertRedirects(resp, reverse('manage_products'))
+
+        sugar = Product.objects.get(name='Sugar')
+        self.assertEqual(sugar.quantity, Decimal('50.000'))
+        self.assertEqual(sugar.cost_price, Decimal('3000.0000'))
+        self.assertEqual(sugar.price, Decimal('3500.00'))
+
+        self.assertEqual(StockPurchase.objects.filter(product=sugar).count(), 1)
+        self.assertEqual(StockMovement.objects.filter(product=sugar).count(), 1)
+
+        expected = {
+            '1 kg':  (Decimal('3000.00'), Decimal('3500.00'), Decimal('500.00')),
+            '750 g': (Decimal('2250.00'), Decimal('2625.00'), Decimal('375.00')),
+            '500 g': (Decimal('1500.00'), Decimal('1750.00'), Decimal('250.00')),
+            '250 g': (Decimal('750.00'),  Decimal('875.00'),  Decimal('125.00')),
+            '100 g': (Decimal('300.00'),  Decimal('350.00'),  Decimal('50.00')),
+        }
+        for unit_name, (exp_cost, exp_sell, exp_profit) in expected.items():
+            unit_obj = sugar.selling_units.get(name=unit_name)
+            self.assertEqual(unit_obj.effective_buying_cost, exp_cost)
+            self.assertEqual(unit_obj.selling_price, exp_sell)
+            self.assertEqual(unit_obj.expected_profit, exp_profit)
+            self.assertFalse(unit_obj.is_price_overridden)
+
+    def test_manual_override_preserved_on_base_price_change_and_reset(self):
+        import json
+
+        self.client.force_login(self.admin)
+        cat = Category.objects.create(name='Pantry')
+        sugar = Product.objects.create(
+            name='Sugar Override',
+            category=cat,
+            unit='kg',
+            allow_decimal=True,
+            quantity=Decimal('50.000'),
+            price=Decimal('3500.00'),
+            cost_price=Decimal('3000.0000'),
+        )
+        from .models import ProductUnit
+        u_500 = ProductUnit.objects.create(
+            product=sugar, name='500 g', conversion_factor=Decimal('0.5')
+        )
+        u_250 = ProductUnit.objects.create(
+            product=sugar,
+            name='250 g',
+            conversion_factor=Decimal('0.25'),
+            selling_price=Decimal('950.00'),
+            is_price_overridden=True,
+        )
+        self.assertEqual(u_500.selling_price, Decimal('1750.00'))
+        self.assertEqual(u_250.selling_price, Decimal('950.00'))
+        self.assertTrue(u_250.is_price_overridden)
+
+        # Update base selling price to 4000 via form (only non-overridden units recalculate)
+        units_payload = [
+            {
+                'id': u_500.id,
+                'name': '500 g',
+                'conversion_factor': '0.5',
+                'selling_price': '1750',
+                'is_price_overridden': False,
+                'is_active': True,
+            },
+            {
+                'id': u_250.id,
+                'name': '250 g',
+                'conversion_factor': '0.25',
+                'selling_price': '950',
+                'is_price_overridden': True,
+                'is_active': True,
+            },
+        ]
+        resp = self.client.post(
+            reverse('update_product', args=[sugar.pk]),
+            {
+                'name': sugar.name,
+                'category': 'Pantry',
+                'unit': 'kg',
+                'allow_decimal': 'on',
+                'quantity': '50',
+                'price': '4000',
+                'cost_price': '3000',
+                'status_fields_present': '1',
+                'is_active': 'on',
+                'selling_units_json': json.dumps(units_payload),
+            },
+        )
+        self.assertRedirects(resp, reverse('manage_products'))
+
+        u_500.refresh_from_db()
+        u_250.refresh_from_db()
+        self.assertEqual(u_500.selling_price, Decimal('2000.00'))
+        self.assertEqual(u_250.selling_price, Decimal('950.00'))
+        self.assertEqual(u_250.calculated_selling_price, Decimal('1000.00'))
+        self.assertTrue(u_250.is_price_overridden)
+
+        # Reset override back to automatic pricing
+        u_250.reset_to_automatic()
+        u_250.refresh_from_db()
+        self.assertFalse(u_250.is_price_overridden)
+        self.assertEqual(u_250.selling_price, Decimal('1000.00'))
+
+    def test_litre_millilitre_piece_and_carton_conversions(self):
+        import json
+
+        self.client.force_login(self.admin)
+        # Cooking oil in ltr with ml sub-units
+        oil_units = [
+            {'name': '1 ltr', 'conversion_factor': '1', 'is_active': True, 'is_default': True},
+            {'name': '500 ml', 'conversion_factor': '0.5', 'is_active': True},
+            {'name': '250 ml', 'conversion_factor': '0.25', 'is_active': True},
+        ]
+        self.client.post(
+            reverse('add_product') + '?next=manage',
+            {
+                'name': 'Cooking Oil',
+                'category': 'Oils',
+                'unit': 'ltr',
+                'allow_decimal': 'on',
+                'purchase_quantity': '2',
+                'purchase_unit': 'Jerrycan (20 ltr)',
+                'purchase_conversion_factor': '20',
+                'total_purchase_cost': '160000',
+                'price': '5000',
+                'status_fields_present': '1',
+                'is_active': 'on',
+                'selling_units_json': json.dumps(oil_units),
+            },
+        )
+        oil = Product.objects.get(name='Cooking Oil')
+        self.assertEqual(oil.quantity, Decimal('40.000'))
+        self.assertEqual(oil.cost_price, Decimal('4000.0000'))
+        oil_250 = oil.selling_units.get(name='250 ml')
+        self.assertEqual(oil_250.selling_price, Decimal('1250.00'))
+        self.assertEqual(oil_250.effective_buying_cost, Decimal('1000.00'))
+        self.assertEqual(oil_250.expected_profit, Decimal('250.00'))
+
+        # Bottled water purchased by Carton (24 pieces) and sold by piece or carton
+        water_units = [
+            {'name': '1 piece', 'conversion_factor': '1', 'is_active': True, 'is_default': True},
+            {'name': '1 carton (24)', 'conversion_factor': '24', 'is_active': True},
+        ]
+        self.client.post(
+            reverse('add_product') + '?next=manage',
+            {
+                'name': 'Mineral Water',
+                'category': 'Beverages',
+                'unit': 'piece',
+                'purchase_quantity': '3',
+                'purchase_unit': 'Carton',
+                'purchase_conversion_factor': '24',
+                'total_purchase_cost': '36000',
+                'price': '1000',
+                'status_fields_present': '1',
+                'is_active': 'on',
+                'selling_units_json': json.dumps(water_units),
+            },
+        )
+        water = Product.objects.get(name='Mineral Water')
+        self.assertEqual(water.quantity, Decimal('72.000'))
+        self.assertEqual(water.cost_price, Decimal('500.0000'))
+        water_carton = water.selling_units.get(name='1 carton (24)')
+        self.assertEqual(water_carton.selling_price, Decimal('24000.00'))
+        self.assertEqual(water_carton.effective_buying_cost, Decimal('12000.00'))
+        self.assertEqual(water_carton.expected_profit, Decimal('12000.00'))
+
+    def test_cashier_cannot_override_unit_prices_or_see_buying_cost(self):
+        import json
+
+        self.client.force_login(self.cashier)
+        get_resp = self.client.get(reverse('add_product'))
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertNotContains(get_resp, 'id_cost_price')
+        self.assertNotContains(get_resp, 'id_total_purchase_cost')
+
+        resp = self.client.post(
+            reverse('add_product'),
+            {
+                'name': 'Cashier Sugar',
+                'category': 'Groceries',
+                'unit': 'kg',
+                'quantity': '10',
+                'price': '3500',
+                'selling_units_json': json.dumps([
+                    {
+                        'name': '250 g',
+                        'conversion_factor': '0.25',
+                        'selling_price': '500',
+                        'is_price_overridden': True,
+                        'is_active': True,
+                    }
+                ]),
+            },
+        )
+        self.assertRedirects(resp, reverse('product_list'))
+        p = Product.objects.get(name='Cashier Sugar')
+        u = p.selling_units.get(name='250 g')
+        self.assertFalse(u.is_price_overridden)
+        self.assertEqual(u.selling_price, Decimal('875.00'))

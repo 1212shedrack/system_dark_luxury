@@ -9,9 +9,32 @@ from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from products.models import Product
+from products.models import Product, ProductUnit
+from products.units import (
+    format_decimal_clean,
+    quantize_cost,
+    quantize_money,
+    quantize_qty,
+)
+from inventory.services import compute_weighted_average_cost
 from .models import Sale, SaleItem
 from .decorators import cashier_or_admin_required
+
+
+def _serialize_pos_product(product):
+    return {
+        'id':               product.id,
+        'name':             product.name,
+        'sku':              product.sku or '',
+        'barcode':          product.barcode or '',
+        'unit':             product.unit,
+        'price':            str(product.price),
+        'quantity':         float(product.quantity),
+        'display_quantity': product.display_quantity,
+        'allow_decimal':    product.allow_decimal,
+        'image':            product.image.url if product.image else '',
+        'units':            product.get_pos_units_payload(),
+    }
 
 
 # ══════════════════════════════════════════════
@@ -20,10 +43,20 @@ from .decorators import cashier_or_admin_required
 
 @cashier_or_admin_required
 def pos_screen(request):
-    products = Product.objects.filter(
-        is_active=True,
-        quantity__gt=0
-    ).order_by('category', 'name')
+    products = (
+        Product.objects.filter(
+            is_active=True,
+            quantity__gt=0,
+        )
+        .select_related('category')
+        .prefetch_related('selling_units')
+        .order_by('category', 'name')
+    )
+
+    pos_products_map = {
+        str(p.id): _serialize_pos_product(p)
+        for p in products
+    }
 
     today_sales = Sale.objects.filter(
         created_at__date=timezone.now().date(),
@@ -33,9 +66,10 @@ def pos_screen(request):
         t=Sum('total_amount'))['t'] or 0
 
     return render(request, 'pos/screen.html', {
-        'products':    products,
-        'today_count': today_sales.count(),
-        'today_total': today_total,
+        'products':         products,
+        'pos_products_map': pos_products_map,
+        'today_count':      today_sales.count(),
+        'today_total':      today_total,
     })
 
 
@@ -86,12 +120,18 @@ def process_sale(request):
             )
 
             total = Decimal('0')
+            total_cost_sum = Decimal('0')
+            all_items_have_cost = True
+            any_item_has_cost = False
+
             for entry in cart_items:
                 try:
                     product_id = entry['product_id']
                     quantity = Decimal(str(entry['quantity']))
                 except (KeyError, InvalidOperation, TypeError, ValueError):
                     raise ValueError("Invalid item payload.")
+
+                selling_unit_id = entry.get('selling_unit_id')
 
                 try:
                     product = Product.objects.select_for_update().get(
@@ -103,36 +143,87 @@ def process_sale(request):
                 if quantity <= 0:
                     raise ValueError(
                         f"Invalid quantity for {product.name}.")
+
+                selling_unit = None
+                if selling_unit_id not in (None, '', 'null'):
+                    try:
+                        selling_unit = ProductUnit.objects.get(
+                            pk=selling_unit_id,
+                            product=product,
+                            is_active=True,
+                        )
+                    except (ProductUnit.DoesNotExist, ValueError, TypeError):
+                        raise ValueError(
+                            f"Selected selling unit is invalid or inactive for '{product.name}'."
+                        )
+                    unit_price = selling_unit.selling_price
+                    unit_name = selling_unit.name
+                    conversion_factor = selling_unit.conversion_factor
+                else:
+                    unit_price = product.price
+                    unit_name = product.unit
+                    conversion_factor = Decimal('1.000000')
+
                 if not product.allow_decimal and quantity != quantity.to_integral_value():
                     raise ValueError(
                         f"Fractional quantity is not allowed for '{product.name}'."
                     )
-                if product.quantity < quantity:
+
+                base_qty = quantize_qty(quantity * conversion_factor)
+                if base_qty <= 0:
+                    raise ValueError(f"Invalid quantity for {product.name}.")
+
+                if product.quantity < base_qty:
                     raise ValueError(
                         f"Not enough stock for '{product.name}'. "
-                        f"Available: {product.quantity}.")
+                        f"Available: {product.display_quantity} {product.unit}.")
+
+                line_total = quantize_money(unit_price * quantity)
+                base_unit_cost = product.cost_price
+                if base_unit_cost is not None:
+                    unit_cost = quantize_cost(base_unit_cost * conversion_factor)
+                    item_total_cost = quantize_money(base_unit_cost * base_qty)
+                    item_profit = quantize_money(line_total - item_total_cost)
+                    any_item_has_cost = True
+                    total_cost_sum += item_total_cost
+                else:
+                    unit_cost = None
+                    item_total_cost = None
+                    item_profit = None
+                    all_items_have_cost = False
 
                 SaleItem.objects.create(
                     sale=sale,
                     product=product,
+                    selling_unit=selling_unit,
+                    unit_name=unit_name,
+                    conversion_factor=conversion_factor,
                     quantity=quantity,
-                    unit_price=product.price,
+                    base_quantity=base_qty,
+                    unit_price=unit_price,
+                    unit_cost=unit_cost,
+                    base_unit_cost=base_unit_cost,
+                    total_cost=item_total_cost,
+                    gross_profit=item_profit,
                 )
-                total += product.price * quantity
+                total += line_total
 
                 qty_before = product.quantity
-                product.quantity -= quantity
+                product.quantity = quantize_qty(product.quantity - base_qty)
                 product.save(update_fields=['quantity'])
 
-                # Log stock movement directly
+                # Log stock movement directly in base units
                 from inventory.models import StockMovement
                 StockMovement.objects.create(
                     product=product,
                     movement_type='sale',
-                    quantity=-quantity,
+                    quantity=-base_qty,
                     quantity_before=qty_before,
                     quantity_after=product.quantity,
+                    unit_cost=base_unit_cost,
+                    total_cost=-item_total_cost if item_total_cost is not None else None,
                     reference=sale.sale_number,
+                    note=f"Sold {format_decimal_clean(quantity)} x {unit_name}",
                     created_by=request.user,
                 )
 
@@ -141,9 +232,16 @@ def process_sale(request):
                     f"Insufficient amount paid. Total is {total}."
                 )
 
-            sale.total_amount = total
-            sale.change_due = amount_paid - total
-            sale.save(update_fields=['total_amount', 'change_due'])
+            sale.total_amount = quantize_money(total)
+            sale.change_due = quantize_money(amount_paid - total)
+            if any_item_has_cost:
+                sale.total_cost = quantize_money(total_cost_sum)
+                sale.gross_profit = (
+                    quantize_money(total - total_cost_sum)
+                    if all_items_have_cost
+                    else None
+                )
+            sale.save(update_fields=['total_amount', 'change_due', 'total_cost', 'gross_profit'])
 
         return JsonResponse({
             'success':     True,
@@ -216,19 +314,34 @@ def refund_sale(request, sale_id):
         return redirect('pos:history')
 
     with transaction.atomic():
-        for item in sale.items.all():
-            qty_before = item.product.quantity
-            item.product.quantity += item.quantity
-            item.product.save(update_fields=['quantity'])
+        for item in sale.items.select_related('product').all():
+            product = Product.objects.select_for_update().get(pk=item.product_id)
+            restore_qty = item.effective_base_quantity
+            qty_before = product.quantity
+            if item.base_unit_cost is not None:
+                returned_cost_total = quantize_money(item.base_unit_cost * restore_qty)
+                product.cost_price = compute_weighted_average_cost(
+                    qty_before,
+                    product.cost_price,
+                    restore_qty,
+                    returned_cost_total,
+                )
+            product.quantity = quantize_qty(qty_before + restore_qty)
+            product.save(update_fields=['quantity', 'cost_price'])
+            if item.base_unit_cost is not None:
+                product.sync_selling_units()
 
             from inventory.models import StockMovement
             StockMovement.objects.create(
-                product=item.product,
+                product=product,
                 movement_type='refund',
-                quantity=+item.quantity,
+                quantity=+restore_qty,
                 quantity_before=qty_before,
-                quantity_after=item.product.quantity,
+                quantity_after=product.quantity,
+                unit_cost=item.base_unit_cost,
+                total_cost=item.total_cost,
                 reference=sale.sale_number,
+                note=f"Refunded {item.display_quantity} x {item.display_unit}",
                 created_by=request.user,
             )
 
@@ -252,26 +365,21 @@ def product_search(request):
     if len(q) < 1:
         return JsonResponse({'results': []})
 
-    products = Product.objects.filter(
-        is_active=True,
-        quantity__gt=0,
-    ).filter(
-        Q(name__icontains=q)
-        | Q(sku__icontains=q)
-        | Q(barcode__icontains=q)
-        | Q(category__name__icontains=q)
-    )[:10]
+    products = (
+        Product.objects.filter(
+            is_active=True,
+            quantity__gt=0,
+        )
+        .filter(
+            Q(name__icontains=q)
+            | Q(sku__icontains=q)
+            | Q(barcode__icontains=q)
+            | Q(category__name__icontains=q)
+        )
+        .prefetch_related('selling_units')[:10]
+    )
 
-    return JsonResponse({'results': [{
-        'id':            p.id,
-        'name':          p.name,
-        'sku':           p.sku or '',
-        'barcode':       p.barcode or '',
-        'price':         str(p.price),
-        'quantity':      float(p.quantity),
-        'allow_decimal': p.allow_decimal,
-        'image':         p.image.url if p.image else '',
-    } for p in products]})
+    return JsonResponse({'results': [_serialize_pos_product(p) for p in products]})
 
 
 # ══════════════════════════════════════════════
@@ -281,14 +389,9 @@ def product_search(request):
 @cashier_or_admin_required
 @require_GET
 def product_detail(request, pk):
-    product = get_object_or_404(Product, pk=pk, is_active=True)
-    return JsonResponse({
-        'id':            product.id,
-        'name':          product.name,
-        'sku':           product.sku or '',
-        'barcode':       product.barcode or '',
-        'price':         str(product.price),
-        'quantity':      float(product.quantity),
-        'allow_decimal': product.allow_decimal,
-        'image':         product.image.url if product.image else '',
-    })
+    product = get_object_or_404(
+        Product.objects.prefetch_related('selling_units'),
+        pk=pk,
+        is_active=True,
+    )
+    return JsonResponse(_serialize_pos_product(product))

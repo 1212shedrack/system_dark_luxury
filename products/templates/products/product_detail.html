@@ -151,6 +151,59 @@
         {% endif %}
       </div>
 
+      {% if selling_units %}
+      <div class="detail-units-box">
+        <h3>Configured Selling Units</h3>
+        <div class="detail-units-wrap">
+          <table class="detail-units-table">
+            <thead>
+              <tr>
+                <th>Unit</th>
+                <th>Factor</th>
+                <th>Selling Price</th>
+                {% if show_cost_price %}
+                  <th>Buying Cost</th>
+                  <th>Expected Profit</th>
+                {% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in selling_units %}
+              <tr>
+                <td>
+                  {{ u.name }}
+                  {% if u.is_price_overridden %}
+                    <span class="unit-tag-override">Override</span>
+                  {% endif %}
+                </td>
+                <td>{{ u.display_factor }} {{ product.unit }}</td>
+                <td>TZS {{ u.selling_price|floatformat:0 }}</td>
+                {% if show_cost_price %}
+                  <td>
+                    {% if u.effective_buying_cost is not None %}
+                      TZS {{ u.effective_buying_cost|floatformat:0 }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if u.expected_profit is not None %}
+                      <span class="{% if u.expected_profit >= 0 %}unit-profit-pos{% else %}unit-profit-neg{% endif %}">
+                        TZS {{ u.expected_profit|floatformat:0 }}
+                      </span>
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                {% endif %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
       <div class="detail-actions">
         {% if product.is_active and product.quantity > 0 %}
           <a href="{% url 'cart:cart_add' product.id %}" class="btn-gold">

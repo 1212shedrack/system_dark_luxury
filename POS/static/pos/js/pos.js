@@ -1,10 +1,23 @@
 /* =============================================
    POS Terminal JavaScript
-   Cart management + AJAX sale processing
+   Multi-unit selection + cart + AJAX sale
    ============================================= */
 
 let cart = {};
 let paymentMethod = 'cash';
+let POS_PRODUCTS = {};
+
+try {
+  const dataEl = document.getElementById('pos-products-data');
+  if (dataEl) POS_PRODUCTS = JSON.parse(dataEl.textContent || '{}');
+} catch {
+  POS_PRODUCTS = {};
+}
+
+let modalState = {
+  product: null,
+  selectedUnit: null,
+};
 
 /* ─── Mobile cart toggle ──────────────────── */
 function toggleMobileCart() {
@@ -14,40 +27,273 @@ function toggleMobileCart() {
 
 function updateCartBadge(count) {
   const badge = document.getElementById('cart-badge');
-  if (badge) badge.textContent = count;
+  if (badge) badge.textContent = formatQty(count);
+}
+
+/* ─── Product & unit selection ────────────── */
+function getUnitsForProduct(product) {
+  if (product.units && Array.isArray(product.units) && product.units.length > 0) {
+    return product.units;
+  }
+  return [{
+    id: null,
+    name: product.unit ? `1 ${product.unit}` : '1 unit',
+    conversion_factor: '1',
+    selling_price: String(product.price),
+    is_overridden: false,
+    is_default: true,
+  }];
+}
+
+function selectProduct(id) {
+  const product = POS_PRODUCTS[String(id)];
+  if (!product) return;
+
+  const units = getUnitsForProduct(product);
+  if (units.length > 1) {
+    openUnitModal(product, units);
+  } else {
+    addToCart(product.id, units[0], 1);
+  }
+}
+
+function openUnitModal(product, units) {
+  modalState.product = product;
+  modalState.selectedUnit = units.find(u => u.is_default) || units[0];
+
+  document.getElementById('unit-modal-title').textContent = product.name;
+  document.getElementById('unit-modal-stock').textContent =
+    `Available stock: ${product.display_quantity || product.quantity} ${product.unit || ''}`;
+
+  const qtyInput = document.getElementById('unit-modal-qty');
+  qtyInput.value = '1';
+  qtyInput.step = product.allow_decimal ? 'any' : '1';
+  qtyInput.min = product.allow_decimal ? '0.001' : '1';
+
+  const optWrap = document.getElementById('unit-modal-options');
+  optWrap.innerHTML = '';
+
+  units.forEach(unit => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'unit-opt-btn' + (unit === modalState.selectedUnit ? ' selected' : '');
+    btn.innerHTML = `
+      <span class="unit-opt-name">${escapeHtml(unit.name)}</span>
+      <span class="unit-opt-price">${fmt(parseFloat(unit.selling_price))}</span>
+      <span class="unit-opt-factor">Factor: ${escapeHtml(unit.conversion_factor)} ${escapeHtml(product.unit || '')}</span>
+    `;
+    btn.addEventListener('click', () => {
+      modalState.selectedUnit = unit;
+      optWrap.querySelectorAll('.unit-opt-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      updateModalSummary();
+    });
+    optWrap.appendChild(btn);
+  });
+
+  updateModalSummary();
+  document.getElementById('unit-modal').style.display = 'flex';
+}
+
+function closeUnitModal() {
+  document.getElementById('unit-modal').style.display = 'none';
+  modalState.product = null;
+  modalState.selectedUnit = null;
+}
+
+function stepModalQty(delta) {
+  const input = document.getElementById('unit-modal-qty');
+  const current = parseFloat(input.value) || 0;
+  const next = Math.max(1, current + delta);
+  input.value = next;
+  updateModalSummary();
+}
+
+function updateModalSummary() {
+  if (!modalState.product || !modalState.selectedUnit) return;
+  const qty = Math.max(0, parseFloat(document.getElementById('unit-modal-qty').value) || 0);
+  const price = parseFloat(modalState.selectedUnit.selling_price) || 0;
+  const factor = parseFloat(modalState.selectedUnit.conversion_factor) || 1;
+  const lineTotal = price * qty;
+  const deduct = Math.round((qty * factor + Number.EPSILON) * 1000) / 1000;
+
+  document.getElementById('unit-modal-total').textContent = fmt(lineTotal);
+  document.getElementById('unit-modal-deduct').textContent =
+    `${deduct} ${modalState.product.unit || ''}`;
+}
+
+function confirmUnitSelection() {
+  if (!modalState.product || !modalState.selectedUnit) return;
+  const qty = parseFloat(document.getElementById('unit-modal-qty').value);
+  if (!Number.isFinite(qty) || qty <= 0) {
+    flashMsg('Enter a valid quantity.');
+    return;
+  }
+  if (!modalState.product.allow_decimal && !Number.isInteger(qty)) {
+    flashMsg(`Fractional quantity is not allowed for ${modalState.product.name}`);
+    return;
+  }
+  const ok = addToCart(modalState.product.id, modalState.selectedUnit, qty);
+  if (ok) closeUnitModal();
 }
 
 /* ─── Cart operations ─────────────────────── */
-function addToCart(id, name, price, quantity) {
-  if (cart[id]) {
-    if (cart[id].qty >= quantity) {
-      flashMsg(`Only ${quantity} in stock`);
+function makeLineKey(productId, unitId) {
+  return `${productId}:${unitId !== null && unitId !== undefined ? unitId : 'base'}`;
+}
+
+function getProductUsedBaseQty(productId, excludeKey = null) {
+  return Object.entries(cart).reduce((sum, [key, item]) => {
+    if (key === excludeKey || item.productId !== productId) return sum;
+    return sum + item.qty * item.conversionFactor;
+  }, 0);
+}
+
+function addToCart(productId, unitObjOrName, addQty = 1, legacyQuantity = null) {
+  let product = POS_PRODUCTS[String(productId)];
+  let unit = null;
+
+  // Backward-compatible signature support if called as addToCart(id, name, price, stock)
+  if (typeof unitObjOrName === 'string') {
+    const legacyPrice = addQty;
+    addQty = 1;
+    if (!product) {
+      product = {
+        id: productId,
+        name: unitObjOrName,
+        unit: 'unit',
+        price: String(legacyPrice),
+        quantity: legacyQuantity || 0,
+        allow_decimal: false,
+        units: [],
+      };
+      POS_PRODUCTS[String(productId)] = product;
+    }
+    unit = getUnitsForProduct(product)[0];
+  } else {
+    unit = unitObjOrName || getUnitsForProduct(product)[0];
+  }
+
+  if (!product || !unit) return false;
+
+  const factor = parseFloat(unit.conversion_factor) || 1;
+  const price = parseFloat(unit.selling_price) || 0;
+  const key = makeLineKey(product.id, unit.id);
+  const existingQty = cart[key] ? cart[key].qty : 0;
+  const newQty = Math.round((existingQty + addQty + Number.EPSILON) * 1000) / 1000;
+
+  const usedOther = getProductUsedBaseQty(product.id, key);
+  const neededBase = usedOther + newQty * factor;
+  if (neededBase > product.quantity + 1e-6) {
+    flashMsg(`Only ${product.display_quantity || product.quantity} ${product.unit || ''} in stock`);
+    return false;
+  }
+
+  cart[key] = {
+    key,
+    productId: product.id,
+    name: product.name,
+    baseUnit: product.unit || '',
+    allowDecimal: Boolean(product.allow_decimal),
+    stockQty: product.quantity,
+    sellingUnitId: unit.id,
+    unitName: unit.name,
+    conversionFactor: factor,
+    price,
+    qty: newQty,
+  };
+
+  renderCart();
+  flashTile(product.id);
+  return true;
+}
+
+function updateQty(lineKey, delta) {
+  const item = cart[lineKey];
+  if (!item) return;
+  const newQty = Math.round((item.qty + delta + Number.EPSILON) * 1000) / 1000;
+  if (newQty <= 0) {
+    delete cart[lineKey];
+  } else {
+    const usedOther = getProductUsedBaseQty(item.productId, lineKey);
+    const neededBase = usedOther + newQty * item.conversionFactor;
+    if (neededBase > item.stockQty + 1e-6) {
+      flashMsg(`Only ${item.stockQty} ${item.baseUnit} in stock`);
       return;
     }
-    cart[id].qty += 1;
-  } else {
-    cart[id] = { name, price: parseFloat(price), quantity, qty: 1 };
+    item.qty = newQty;
   }
   renderCart();
-  flashTile(id);
 }
 
-function updateQty(id, delta) {
-  if (!cart[id]) return;
-  const newQty = cart[id].qty + delta;
-  if (newQty <= 0) {
-    delete cart[id];
-  } else if (newQty > cart[id].quantity) {
-    flashMsg(`Only ${cart[id].quantity} in stock`);
+function setLineQty(lineKey, rawVal) {
+  const item = cart[lineKey];
+  if (!item) return;
+  const newQty = parseFloat(rawVal);
+  if (!Number.isFinite(newQty) || newQty <= 0) {
+    delete cart[lineKey];
+    renderCart();
     return;
-  } else {
-    cart[id].qty = newQty;
   }
+  if (!item.allowDecimal && !Number.isInteger(newQty)) {
+    flashMsg(`Whole numbers only for ${item.name}`);
+    renderCart();
+    return;
+  }
+  const usedOther = getProductUsedBaseQty(item.productId, lineKey);
+  const neededBase = usedOther + newQty * item.conversionFactor;
+  if (neededBase > item.stockQty + 1e-6) {
+    flashMsg(`Only ${item.stockQty} ${item.baseUnit} in stock`);
+    renderCart();
+    return;
+  }
+  item.qty = Math.round((newQty + Number.EPSILON) * 1000) / 1000;
   renderCart();
 }
 
-function removeItem(id) {
-  delete cart[id];
+function changeLineUnit(oldKey, newUnitIdRaw) {
+  const oldItem = cart[oldKey];
+  if (!oldItem) return;
+  const product = POS_PRODUCTS[String(oldItem.productId)];
+  if (!product) return;
+
+  const units = getUnitsForProduct(product);
+  const targetUnit = units.find(u => String(u.id ?? 'base') === String(newUnitIdRaw));
+  if (!targetUnit) return;
+
+  const newFactor = parseFloat(targetUnit.conversion_factor) || 1;
+  const newPrice = parseFloat(targetUnit.selling_price) || 0;
+  const newKey = makeLineKey(product.id, targetUnit.id);
+
+  if (newKey === oldKey) return;
+
+  const mergeQty = cart[newKey] ? cart[newKey].qty + oldItem.qty : oldItem.qty;
+  const usedOther = getProductUsedBaseQty(product.id, oldKey) - (cart[newKey] ? cart[newKey].qty * cart[newKey].conversionFactor : 0);
+  if (usedOther + mergeQty * newFactor > product.quantity + 1e-6) {
+    flashMsg(`Not enough ${product.unit || 'stock'} for ${mergeQty} × ${targetUnit.name}`);
+    renderCart();
+    return;
+  }
+
+  delete cart[oldKey];
+  cart[newKey] = {
+    key: newKey,
+    productId: product.id,
+    name: product.name,
+    baseUnit: product.unit || '',
+    allowDecimal: Boolean(product.allow_decimal),
+    stockQty: product.quantity,
+    sellingUnitId: targetUnit.id,
+    unitName: targetUnit.name,
+    conversionFactor: newFactor,
+    price: newPrice,
+    qty: mergeQty,
+  };
+  renderCart();
+}
+
+function removeItem(lineKey) {
+  delete cart[lineKey];
   renderCart();
 }
 
@@ -60,12 +306,12 @@ function voidCart() {
 
 /* ─── Render cart ─────────────────────────── */
 function renderCart() {
-  const items      = Object.entries(cart);
-  const emptyEl    = document.getElementById('cart-empty');
-  const itemsEl    = document.getElementById('cart-items');
-  const totalQtyEl = document.getElementById('total-qty');
-  const totalAmtEl = document.getElementById('total-amount');
-  const chargeBtn  = document.getElementById('btn-charge');
+  const items           = Object.entries(cart);
+  const emptyEl         = document.getElementById('cart-empty');
+  const itemsEl         = document.getElementById('cart-items');
+  const totalQtyEl      = document.getElementById('total-qty');
+  const totalAmtEl      = document.getElementById('total-amount');
+  const chargeBtn       = document.getElementById('btn-charge');
   const mobileChargeBtn = document.getElementById('btn-charge-mobile');
 
   emptyEl.style.display = items.length ? 'none' : 'flex';
@@ -73,27 +319,102 @@ function renderCart() {
   let totalQty = 0;
   let totalAmt = 0;
 
-  itemsEl.innerHTML = items.map(([id, item]) => {
+  itemsEl.innerHTML = '';
+
+  items.forEach(([key, item]) => {
     totalQty += item.qty;
     totalAmt += item.price * item.qty;
-    const safeName = escapeHtml(item.name);
-    const safeId = Number(id);
-    return `
-      <div class="cart-item">
-        <span class="ci-name" title="${safeName}">${safeName}</span>
-        <div class="ci-qty">
-          <button class="ci-qty-btn" onclick="updateQty(${safeId}, -1)">−</button>
-          <span class="ci-qty-num">${Number(item.qty)}</span>
-          <button class="ci-qty-btn" onclick="updateQty(${safeId}, 1)">+</button>
-        </div>
-        <span class="ci-subtotal">${fmt(item.price * item.qty)}</span>
-        <button class="ci-remove" onclick="removeItem(${safeId})" title="Remove">
-          <i class="fa fa-xmark"></i>
-        </button>
-      </div>`;
-  }).join('');
+    const deductBase = Math.round((item.qty * item.conversionFactor + Number.EPSILON) * 1000) / 1000;
 
-  totalQtyEl.textContent = totalQty;
+    const row = document.createElement('div');
+    row.className = 'cart-item';
+
+    const top = document.createElement('div');
+    top.className = 'ci-top';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'ci-name';
+    nameSpan.title = item.name;
+    nameSpan.textContent = item.name;
+    top.appendChild(nameSpan);
+
+    const product = POS_PRODUCTS[String(item.productId)];
+    const units = product ? getUnitsForProduct(product) : [];
+    if (units.length > 1) {
+      const unitSelect = document.createElement('select');
+      unitSelect.className = 'ci-unit-select';
+      unitSelect.setAttribute('aria-label', `Selling unit for ${item.name}`);
+      units.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id !== null && u.id !== undefined ? String(u.id) : 'base';
+        opt.textContent = `${u.name} (${fmt(parseFloat(u.selling_price))})`;
+        if (String(u.id ?? 'base') === String(item.sellingUnitId ?? 'base')) {
+          opt.selected = true;
+        }
+        unitSelect.appendChild(opt);
+      });
+      unitSelect.addEventListener('change', () => changeLineUnit(key, unitSelect.value));
+      top.appendChild(unitSelect);
+    } else {
+      const pill = document.createElement('span');
+      pill.className = 'ci-unit-pill';
+      pill.textContent = item.unitName;
+      top.appendChild(pill);
+    }
+
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'ci-remove';
+    removeBtn.title = 'Remove';
+    removeBtn.innerHTML = '<i class="fa fa-xmark"></i>';
+    removeBtn.addEventListener('click', () => removeItem(key));
+    top.appendChild(removeBtn);
+
+    row.appendChild(top);
+
+    const bottom = document.createElement('div');
+    bottom.className = 'ci-bottom';
+
+    const meta = document.createElement('span');
+    meta.className = 'ci-meta';
+    meta.textContent = `${fmt(item.price)} · -${formatQty(deductBase)} ${item.baseUnit}`;
+    bottom.appendChild(meta);
+
+    const qtyWrap = document.createElement('div');
+    qtyWrap.className = 'ci-qty';
+
+    const minusBtn = document.createElement('button');
+    minusBtn.className = 'ci-qty-btn';
+    minusBtn.textContent = '−';
+    minusBtn.addEventListener('click', () => updateQty(key, -1));
+
+    const qtyInput = document.createElement('input');
+    qtyInput.type = 'number';
+    qtyInput.className = 'ci-qty-input';
+    qtyInput.value = item.qty;
+    qtyInput.min = item.allowDecimal ? '0.001' : '1';
+    qtyInput.step = item.allowDecimal ? 'any' : '1';
+    qtyInput.addEventListener('change', () => setLineQty(key, qtyInput.value));
+
+    const plusBtn = document.createElement('button');
+    plusBtn.className = 'ci-qty-btn';
+    plusBtn.textContent = '+';
+    plusBtn.addEventListener('click', () => updateQty(key, 1));
+
+    qtyWrap.appendChild(minusBtn);
+    qtyWrap.appendChild(qtyInput);
+    qtyWrap.appendChild(plusBtn);
+    bottom.appendChild(qtyWrap);
+
+    const subSpan = document.createElement('span');
+    subSpan.className = 'ci-subtotal';
+    subSpan.textContent = fmt(item.price * item.qty);
+    bottom.appendChild(subSpan);
+
+    row.appendChild(bottom);
+    itemsEl.appendChild(row);
+  });
+
+  totalQtyEl.textContent = formatQty(totalQty);
   totalAmtEl.textContent = fmt(totalAmt);
   chargeBtn.disabled = items.length === 0;
   mobileChargeBtn.disabled = items.length === 0;
@@ -140,9 +461,10 @@ function setTendered(amount) {
 
 /* ─── Process sale ────────────────────────── */
 async function processSale() {
-  const items = Object.entries(cart).map(([id, item]) => ({
-    product_id: parseInt(id),
-    quantity:   item.qty,
+  const items = Object.values(cart).map(item => ({
+    product_id:      item.productId,
+    quantity:        item.qty,
+    selling_unit_id: item.sellingUnitId,
   }));
 
   if (items.length === 0) return;
@@ -227,11 +549,12 @@ function renderSearchResults(results) {
     box.appendChild(emptyItem);
   } else {
     results.forEach(p => {
+      POS_PRODUCTS[String(p.id)] = p;
       const item = document.createElement('div');
       item.className = 'search-result-item';
       item.addEventListener('click', () => {
-        addToCart(p.id, p.name, p.price, p.quantity);
         closeSearch();
+        selectProduct(p.id);
       });
 
       const nameEl = document.createElement('span');
@@ -240,11 +563,11 @@ function renderSearchResults(results) {
 
       const priceEl = document.createElement('span');
       priceEl.className = 'sr-price';
-      priceEl.textContent = fmt(p.price);
+      priceEl.textContent = `${fmt(p.price)} / ${p.unit || ''}`;
 
       const qtyEl = document.createElement('span');
       qtyEl.className = 'sr-qty';
-      qtyEl.textContent = `${p.quantity} left`;
+      qtyEl.textContent = `${p.display_quantity || p.quantity} ${p.unit || ''} left`;
 
       item.appendChild(nameEl);
       item.appendChild(priceEl);
@@ -261,6 +584,11 @@ function closeSearch() {
 }
 
 /* ─── Helpers ─────────────────────────────── */
+function formatQty(val) {
+  const n = Math.round((Number(val) + Number.EPSILON) * 1000) / 1000;
+  return Number.isInteger(n) ? String(n) : String(n);
+}
+
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')

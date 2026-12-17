@@ -133,3 +133,40 @@ class InventoryPhase0Tests(TestCase):
         )
         bulk.refresh_from_db()
         self.assertEqual(bulk.quantity, Decimal('7.500'))
+
+    def test_restock_with_purchase_cost_updates_weighted_average_cost(self):
+        from products.models import ProductUnit
+        from .models import StockPurchase
+
+        sugar = Product.objects.create(
+            name='Sugar WAC',
+            category=self.category,
+            quantity=Decimal('50.000'),
+            unit='kg',
+            allow_decimal=True,
+            price=Decimal('3500.00'),
+            cost_price=Decimal('3000.0000'),
+        )
+        u_500 = ProductUnit.objects.create(
+            product=sugar, name='500 g', conversion_factor=Decimal('0.5')
+        )
+        self.client.force_login(self.admin)
+        resp = self.client.post(
+            reverse('inventory:restock', args=[sugar.pk]),
+            {
+                'quantity': '50',
+                'purchase_unit': 'Sack',
+                'conversion_factor': '1',
+                'total_cost': '170000',
+                'note': 'Batch 2',
+            },
+        )
+        self.assertRedirects(resp, reverse('inventory:overview'))
+        sugar.refresh_from_db()
+        self.assertEqual(sugar.quantity, Decimal('100.000'))
+        self.assertEqual(sugar.cost_price, Decimal('3200.0000'))
+
+        u_500.refresh_from_db()
+        self.assertEqual(u_500.effective_buying_cost, Decimal('1600.00'))
+        self.assertEqual(u_500.expected_profit, Decimal('150.00'))
+        self.assertEqual(StockPurchase.objects.filter(product=sugar).count(), 1)

@@ -217,6 +217,35 @@ class AccountsPhase0Tests(TestCase):
         user2 = User.objects.get(username='vercel_cust_2')
         self.assertIsNone(user2.email)
 
+    def test_landing_page_renders_shop_settings_and_active_products(self):
+        cat = Category.objects.create(name='Timepieces')
+        active_prod = Product.objects.create(
+            name='Obsidian Chrono',
+            category=cat,
+            quantity=Decimal('5.000'),
+            price=Decimal('95000.00'),
+            is_active=True,
+        )
+        hidden_prod = Product.objects.create(
+            name='Hidden Archive Item',
+            category=cat,
+            quantity=Decimal('5.000'),
+            price=Decimal('1000.00'),
+            is_active=False,
+        )
+
+        resp = self.client.get(reverse('home'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, active_prod.name)
+        self.assertNotContains(resp, hidden_prod.name)
+        self.assertContains(resp, reverse('login'))
+        self.assertContains(resp, reverse('product_list'))
+
+        # Logged-in admin sees direct Dashboard CTA
+        self.client.force_login(self.admin)
+        admin_resp = self.client.get(reverse('home'))
+        self.assertContains(admin_resp, reverse('admin_dashboard'))
+
 
 class BottomNavigationTemplateTests(SimpleTestCase):
     def render_navigation(self, role, view_name='', is_superuser=False):
